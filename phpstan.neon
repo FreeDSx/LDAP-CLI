@@ -1,0 +1,12 @@
+parameters:
+    level: 10
+    paths:
+        - %currentWorkingDirectory%/src
+        - %currentWorkingDirectory%/tests
+        - %currentWorkingDirectory%/bin/freedsx-ldap
+    treatPhpDocTypesAsCertain: false
+    reportUnmatchedIgnoredErrors: false
+    shipmonkDeadCode:
+        usageProviders:
+            phpunit:
+                enabled: true

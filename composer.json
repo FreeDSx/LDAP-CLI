@@ -1,0 +1,84 @@
+{
+  "name": "freedsx/ldap-cli",
+  "description": "CLI admin tools for a FreeDSx LDAP server",
+  "homepage": "https://github.com/FreeDSx/LDAP-CLI",
+  "keywords": [
+    "LDAP",
+    "CLI",
+    "FreeDSx"
+  ],
+  "license": "MIT",
+  "authors": [
+    {
+      "name": "Chad Sikorra",
+      "email": "Chad.Sikorra@gmail.com"
+    }
+  ],
+  "require": {
+    "php": ">=8.2",
+    "composer-runtime-api": "^2.2",
+    "freedsx/ldap": "dev-main#891b79b",
+    "symfony/console": "^7.4 || ^8.0"
+  },
+  "require-dev": {
+    "phpunit/phpunit": "^11",
+    "symplify/easy-coding-standard": "^13.3",
+    "phpstan/phpstan": "^2.1",
+    "symfony/process": "^7.0 || ^8.0",
+    "squizlabs/php_codesniffer": "^3.13.6",
+    "slevomat/coding-standard": "^7.2",
+    "phpstan/phpstan-phpunit": "^2.0",
+    "phpstan/extension-installer": "^1.4",
+    "shipmonk/dead-code-detector": "^1.2",
+    "brianium/paratest": "~7.8.5"
+  },
+  "bin": [
+    "bin/freedsx-ldap"
+  ],
+  "minimum-stability": "dev",
+  "prefer-stable": true,
+  "autoload": {
+    "psr-4": {"FreeDSx\\LdapCli\\": "src/FreeDSx/LdapCli"}
+  },
+  "autoload-dev": {
+    "psr-4": {
+      "Tests\\Integration\\FreeDSx\\LdapCli\\": "tests/integration",
+      "Tests\\Unit\\FreeDSx\\LdapCli\\": "tests/unit"
+    }
+  },
+  "config": {
+    "allow-plugins": {
+      "dealerdirect/phpcodesniffer-composer-installer": true,
+      "phpstan/extension-installer": true
+    }
+  },
+  "scripts": {
+    "test-coverage": [
+      "@test-coverage-unit",
+      "@test-coverage-integration"
+    ],
+    "test-coverage-unit": [
+      "@php -d memory_limit=-1 vendor/bin/paratest --testsuite unit --cache-directory=.phpunit.cache --passthru-php=-dmemory_limit=-1 --coverage-clover=coverage-unit.xml"
+    ],
+    "test-coverage-integration": [
+      "@php -d memory_limit=-1 vendor/bin/paratest --testsuite integration --cache-directory=.phpunit.cache --passthru-php=-dmemory_limit=-1 --coverage-clover=coverage-integration.xml"
+    ],
+    "test-unit": [
+      "@php -d xdebug.mode=off vendor/bin/paratest --testsuite unit"
+    ],
+    "test-integration": [
+      "@php -d xdebug.mode=off vendor/bin/paratest --testsuite integration"
+    ],
+    "analyse": [
+      "phpstan --memory-limit=-1 analyse"
+    ],
+    "cs-check": [
+      "phpcs --standard=ruleset.xml --extensions=php --tab-width=4 -sp src --runtime-set ignore_warnings_on_exit 1",
+      "ecs check"
+    ],
+    "cs-fix": [
+      "phpcbf --standard=ruleset.xml --extensions=php --tab-width=4 -sp src",
+      "ecs --fix"
+    ]
+  }
+}
