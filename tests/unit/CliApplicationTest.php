@@ -13,28 +13,38 @@ declare(strict_types=1);
 
 namespace Tests\Unit\FreeDSx\LdapCli;
 
+use FreeDSx\Ldap\Exception\ConnectionException;
 use FreeDSx\LdapCli\CliApplication;
+use FreeDSx\LdapCli\Connection\Server\ServerUri;
+use FreeDSx\LdapCli\Exception\CliExceptionInterface;
+use FreeDSx\LdapCli\Exception\ConnectFailedException;
+use FreeDSx\LdapCli\Exception\InvalidInputException;
+use FreeDSx\LdapCli\Output\FailureReporter;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\CommandLoader\FactoryCommandLoader;
 use Symfony\Component\Console\Tester\ApplicationTester;
+use Throwable;
 
 final class CliApplicationTest extends TestCase
 {
+    private Throwable $failure;
+
     private ApplicationTester $tester;
 
     protected function setUp(): void
     {
-        $subject = new CliApplication();
+        $this->failure = new RuntimeException(
+            'It failed.',
+            68,
+        );
+        $subject = new CliApplication(new FailureReporter());
         $subject->setAutoExit(false);
         $subject->setCommandLoader(new FactoryCommandLoader([
-            'entry:fail' => static fn(): Command => (new Command('entry:fail'))->setCode(
-                static fn(): int => throw new RuntimeException(
-                    'It failed.',
-                    68,
-                ),
+            'entry:fail' => fn(): Command => (new Command('entry:fail'))->setCode(
+                fn(): int => throw $this->failure,
             ),
         ]));
 
@@ -85,6 +95,37 @@ final class CliApplicationTest extends TestCase
             Command::FAILURE,
             $this->tester->run(['command' => 'entry:fail']),
         );
+    }
+
+    #[DataProvider('expectedFailureProvider')]
+    public function test_it_should_tell_apart_invalid_input_and_other_failures(
+        CliExceptionInterface $failure,
+        int $exitCode,
+    ): void {
+        $this->failure = $failure;
+
+        self::assertSame(
+            $exitCode,
+            $this->tester->run(['command' => 'entry:fail']),
+        );
+    }
+
+    /**
+     * @return iterable<string, array{CliExceptionInterface, int}>
+     */
+    public static function expectedFailureProvider(): iterable
+    {
+        yield 'invalid input' => [
+            new InvalidInputException(),
+            Command::INVALID,
+        ];
+        yield 'no connection' => [
+            new ConnectFailedException(
+                ServerUri::parse('ldap://ldap.example.com'),
+                new ConnectionException(),
+            ),
+            Command::FAILURE,
+        ];
     }
 
     public function test_it_should_report_an_exception_on_the_error_output(): void

@@ -1,0 +1,135 @@
+<?php
+
+declare(strict_types=1);
+
+/**
+ * This file is part of the FreeDSx LDAP CLI package.
+ *
+ * (c) Chad Sikorra <Chad.Sikorra@gmail.com>
+ *
+ * For the full copyright and license information, please view the LICENSE
+ * file that was distributed with this source code.
+ */
+
+namespace FreeDSx\LdapCli\Output;
+
+use FreeDSx\Ldap\Exception\BindException;
+use FreeDSx\Ldap\Exception\OperationException;
+use FreeDSx\Ldap\Exception\ReferralException;
+use FreeDSx\Ldap\Operation\ResultCode;
+use FreeDSx\LdapCli\Exception\CliExceptionInterface;
+use FreeDSx\LdapCli\Exception\ConnectFailedException;
+use Symfony\Component\Console\Output\OutputInterface;
+use Throwable;
+
+use function implode;
+use function rtrim;
+use function sprintf;
+use function str_ends_with;
+
+/**
+ * Says what failed, why, and how far the command got.
+ *
+ * @internal
+ *
+ * @author Chad Sikorra <Chad.Sikorra@gmail.com>
+ */
+class FailureReporter
+{
+    public function report(
+        CliExceptionInterface $failure,
+        OutputInterface $output,
+    ): void {
+        $lines = match (true) {
+            $failure instanceof ConnectFailedException => $this->connectFailure($failure),
+            default => [$failure->getMessage()],
+        };
+
+        foreach ($lines as $line) {
+            $output->writeln(
+                PrintableText::escape($line),
+                OutputInterface::OUTPUT_RAW | OutputInterface::VERBOSITY_QUIET,
+            );
+        }
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function connectFailure(ConnectFailedException $failure): array
+    {
+        $isBindRefused = $failure->reason instanceof BindException
+            && $failure->reason->isAnswered();
+        $reason = $this->reason($failure->reason);
+        $lines = [
+            sprintf(
+                $isBindRefused
+                    ? '%s refused the bind: %s'
+                    : 'Connecting to %s failed: %s',
+                $failure->server->uri,
+                rtrim(
+                    $reason,
+                    ': ',
+                ),
+            ),
+        ];
+        if ($failure->server->isSsl && str_ends_with($reason, ': ')) {
+            $lines[] = 'Check the certificate of the server, its host name and --ca-file.';
+        }
+        if ($failure->isAnonymous && $isBindRefused) {
+            $lines[] = 'No DN to bind as was given. Use --bind-dn.';
+        }
+
+        return $lines;
+    }
+
+    private function reason(Throwable $reason): string
+    {
+        return match (true) {
+            $reason instanceof ReferralException && $reason->getReferrals() !== [] => sprintf(
+                'the server refers the request to %s',
+                implode(
+                    ' ',
+                    $reason->getReferrals(),
+                ),
+            ),
+            $reason instanceof ReferralException => $this->result(
+                $reason->getCode(),
+                $reason->getMessage(),
+            ),
+            $reason instanceof OperationException => $this->result(
+                $reason->getCode(),
+                $reason->getDiagnostic(),
+            ),
+            $reason instanceof BindException && $reason->isAnswered() => $this->result(
+                $reason->getCode(),
+                $reason->getDiagnostic(),
+            ),
+            default => $this->innermost($reason)->getMessage(),
+        };
+    }
+
+    private function result(
+        int $code,
+        string $diagnostic,
+    ): string {
+        $result = sprintf(
+            '%s (%d)',
+            ResultCode::MEANING_SHORT[$code] ?? 'unknown result',
+            $code,
+        );
+
+        return $diagnostic === ''
+            ? $result
+            : "$result: $diagnostic";
+    }
+
+    private function innermost(Throwable $exception): Throwable
+    {
+        while ($exception->getPrevious() !== null) {
+            $exception = $exception->getPrevious();
+        }
+
+        return $exception;
+    }
+}

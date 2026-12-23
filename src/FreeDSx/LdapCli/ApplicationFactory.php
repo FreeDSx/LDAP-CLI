@@ -14,6 +14,7 @@ declare(strict_types=1);
 namespace FreeDSx\LdapCli;
 
 use Composer\InstalledVersions;
+use FreeDSx\LdapCli\Output\FailureReporter;
 use Symfony\Component\Console\Application;
 
 /**
@@ -32,6 +33,7 @@ class ApplicationFactory
     public function create(): Application
     {
         return new CliApplication(
+            new FailureReporter(),
             self::NAME,
             InstalledVersions::getPrettyVersion(self::PACKAGE) ?? 'UNKNOWN',
         );

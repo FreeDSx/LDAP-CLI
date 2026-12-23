@@ -13,6 +13,9 @@ declare(strict_types=1);
 
 namespace FreeDSx\LdapCli;
 
+use FreeDSx\LdapCli\Exception\CliExceptionInterface;
+use FreeDSx\LdapCli\Exception\InvalidInputException;
+use FreeDSx\LdapCli\Output\FailureReporter;
 use Symfony\Component\Console\Application;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Exception\ExceptionInterface;
@@ -22,7 +25,7 @@ use Symfony\Component\Console\Output\OutputInterface;
 use Throwable;
 
 /**
- * Exits 2 for a usage error and 1 for any other error.
+ * Reports every failure and chooses its exit code.
  *
  * @internal
  *
@@ -30,6 +33,17 @@ use Throwable;
  */
 class CliApplication extends Application
 {
+    public function __construct(
+        private readonly FailureReporter $failures,
+        string $name = 'UNKNOWN',
+        string $version = 'UNKNOWN',
+    ) {
+        parent::__construct(
+            $name,
+            $version,
+        );
+    }
+
     public function doRun(
         InputInterface $input,
         OutputInterface $output,
@@ -43,16 +57,14 @@ class CliApplication extends Application
                 $output,
             );
         } catch (Throwable $e) {
-            $this->renderThrowable(
+            $this->report(
                 $e,
                 $output instanceof ConsoleOutputInterface
                     ? $output->getErrorOutput()
                     : $output,
             );
 
-            return $e instanceof ExceptionInterface
-                ? Command::INVALID
-                : Command::FAILURE;
+            return $this->exitCode($e);
         }
     }
 
@@ -64,5 +76,33 @@ class CliApplication extends Application
         }
 
         $this->find($name);
+    }
+
+    private function report(
+        Throwable $failure,
+        OutputInterface $output,
+    ): void {
+        if (!$failure instanceof CliExceptionInterface) {
+            $this->renderThrowable(
+                $failure,
+                $output,
+            );
+
+            return;
+        }
+
+        $this->failures->report(
+            $failure,
+            $output,
+        );
+    }
+
+    private function exitCode(Throwable $failure): int
+    {
+        return match (true) {
+            $failure instanceof ExceptionInterface,
+            $failure instanceof InvalidInputException => Command::INVALID,
+            default => Command::FAILURE,
+        };
     }
 }

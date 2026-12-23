@@ -16,6 +16,11 @@ use FreeDSx\LdapCli\ApplicationFactory;
 
 require $GLOBALS['_composer_autoload_path'] ?? __DIR__ . '/../vendor/autoload.php';
 
+// A fatal error must not print arguments, or anything on standard output.
+ini_set('zend.exception_ignore_args', '1');
+ini_set('display_errors', 'stderr');
+ini_set('memory_limit', '-1');
+
 (new ApplicationFactory())
     ->create()
     ->run();
