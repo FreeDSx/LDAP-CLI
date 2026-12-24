@@ -14,9 +14,10 @@ declare(strict_types=1);
 namespace FreeDSx\LdapCli\Connection;
 
 use FreeDSx\LdapCli\Connection\Server\ServerTarget;
+use FreeDSx\LdapCli\Directory\DirectoryLayout;
 
 /**
- * Everything needed to connect, with the password already read.
+ * Everything needed to connect, with the password already read, and what is known of the directory.
  *
  * @internal
  *
@@ -28,5 +29,6 @@ readonly class ConnectionSettings
         public ServerTarget $target,
         public ?BindCredentials $credentials = null,
         public bool $mayCarryPasswords = false,
+        public DirectoryLayout $layout = new DirectoryLayout(),
     ) {}
 }

@@ -15,6 +15,7 @@ namespace Tests\Unit\FreeDSx\LdapCli\Command\Profile;
 
 use FreeDSx\LdapCli\Command\Profile\ProfileSetCommand;
 use FreeDSx\LdapCli\Connection\Settings\Source\OptionSource;
+use FreeDSx\LdapCli\Directory\LayoutOptions;
 use FreeDSx\LdapCli\Exception\InvalidInputException;
 use FreeDSx\LdapCli\File\PathTrust;
 use FreeDSx\LdapCli\Profile\ProfileFile;
@@ -56,6 +57,7 @@ final class ProfileSetCommandTest extends TestCase
         $this->tester = new CommandTester(new ProfileSetCommand(
             $this->profiles,
             new OptionSource(),
+            new LayoutOptions(),
             new PathTrust(),
         ));
     }
@@ -73,6 +75,7 @@ final class ProfileSetCommandTest extends TestCase
             '--bind-dn' => self::DN,
             '--password-file' => $password,
             '--base-dn' => 'dc=example,dc=com',
+            '--users-path' => 'ou=staff',
         ]);
 
         $profile = $this->profiles->get('default');
@@ -90,7 +93,11 @@ final class ProfileSetCommandTest extends TestCase
         );
         self::assertSame(
             'dc=example,dc=com',
-            $profile->baseDn,
+            $profile->layout->baseDn,
+        );
+        self::assertSame(
+            'ou=staff',
+            $profile->layout->usersPath,
         );
         self::assertSame(
             '',
@@ -123,7 +130,7 @@ final class ProfileSetCommandTest extends TestCase
         $this->set(['--base-dn' => 'dc=example,dc=com']);
         $this->set(['--force' => true]);
 
-        self::assertNull($this->profiles->get('default')->baseDn);
+        self::assertNull($this->profiles->get('default')->layout->baseDn);
         $this->expectException(InvalidInputException::class);
         $this->expectExceptionMessage('The profile "default" exists.');
 
@@ -206,6 +213,10 @@ final class ProfileSetCommandTest extends TestCase
         yield 'an empty base DN' => [
             ['--base-dn' => ''],
             'The base DN is not valid.',
+        ];
+        yield 'a users path without a base DN' => [
+            ['--users-path' => 'ou=staff'],
+            'The users path (--users-path) needs a base DN (--base-dn).',
         ];
     }
 

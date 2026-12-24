@@ -19,6 +19,7 @@ use FreeDSx\LdapCli\Connection\Settings\Source\ConnectionValues;
 use FreeDSx\LdapCli\Connection\Settings\Source\CredentialValues;
 use FreeDSx\LdapCli\Connection\Settings\Source\ProfileSource;
 use FreeDSx\LdapCli\Connection\Settings\Source\ServerValues;
+use FreeDSx\LdapCli\Directory\DirectoryLayout;
 use FreeDSx\LdapCli\Exception\InvalidInputException;
 use FreeDSx\LdapCli\Profile\Profile;
 use FreeDSx\LdapCli\Profile\ProfileStore;
@@ -48,6 +49,7 @@ final class ProfileSourceTest extends TestCase
                 ),
                 'cn=manager,cn=config',
                 '/secret',
+                new DirectoryLayout('dc=example,dc=com'),
             ));
         $this->subject = new ProfileSource($this->profiles);
     }
@@ -74,6 +76,7 @@ final class ProfileSourceTest extends TestCase
                     '/secret',
                 ),
                 profile: $expected,
+                layout: new DirectoryLayout('dc=example,dc=com'),
             ),
             $this->subject->read(
                 $options,

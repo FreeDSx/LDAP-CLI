@@ -80,6 +80,7 @@ readonly class ProfileSource
                 $profile->passwordFile,
             ),
             profile: $name,
+            layout: $profile->layout,
         );
     }
 }

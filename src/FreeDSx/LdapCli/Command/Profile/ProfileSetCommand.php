@@ -16,6 +16,7 @@ namespace FreeDSx\LdapCli\Command\Profile;
 use FreeDSx\LdapCli\Connection\Server\ServerTarget;
 use FreeDSx\LdapCli\Connection\Server\ServerUri;
 use FreeDSx\LdapCli\Connection\Settings\Source\OptionSource;
+use FreeDSx\LdapCli\Directory\LayoutOptions;
 use FreeDSx\LdapCli\Exception\InvalidInputException;
 use FreeDSx\LdapCli\File\AbsolutePath;
 use FreeDSx\LdapCli\File\FileReader;
@@ -31,7 +32,6 @@ use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Input\InputOption;
 use Symfony\Component\Console\Output\OutputInterface;
 
-use function is_string;
 use function sprintf;
 
 /**
@@ -51,13 +51,12 @@ class ProfileSetCommand extends Command
 
     private const PROFILE = 'name';
 
-    private const BASE_DN = 'base-dn';
-
     private const FORCE = 'force';
 
     public function __construct(
         private readonly ProfileStore $profiles,
         private readonly OptionSource $options,
+        private readonly LayoutOptions $layout,
         private readonly PathTrust $trust,
     ) {
         parent::__construct();
@@ -66,16 +65,12 @@ class ProfileSetCommand extends Command
     protected function configure(): void
     {
         $this->options->defineForProfile($this->getDefinition());
+        $this->layout->define($this->getDefinition());
         $this
             ->addArgument(
                 self::PROFILE,
                 InputArgument::REQUIRED,
                 'Name of the profile',
-            )
-            ->addOption(
-                self::BASE_DN,
-                mode: InputOption::VALUE_REQUIRED,
-                description: 'DN that holds the users and groups',
             )
             ->addOption(
                 self::FORCE,
@@ -118,7 +113,6 @@ class ProfileSetCommand extends Command
     {
         /** @var string $name */
         $name = $input->getArgument(self::PROFILE);
-        $baseDn = $input->getOption(self::BASE_DN);
         $options = $this->options->read($input);
         if ($options->server->uri === null) {
             throw new InvalidInputException('A profile needs a server. Use --uri.');
@@ -139,9 +133,7 @@ class ProfileSetCommand extends Command
                 $options->credentials->passwordFile,
                 'password file',
             ),
-            is_string($baseDn)
-                ? $baseDn
-                : null,
+            $this->layout->read($input),
         );
     }
 

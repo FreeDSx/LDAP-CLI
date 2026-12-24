@@ -22,6 +22,7 @@ use FreeDSx\LdapCli\Connection\Settings\SettingsReader;
 use FreeDSx\LdapCli\Connection\Settings\Source\EnvironmentSource;
 use FreeDSx\LdapCli\Connection\Settings\Source\OptionSource;
 use FreeDSx\LdapCli\Connection\Settings\Source\ProfileSource;
+use FreeDSx\LdapCli\Directory\DirectoryLayout;
 use FreeDSx\LdapCli\Exception\InvalidInputException;
 use FreeDSx\LdapCli\Password\PasswordPromptInterface;
 use FreeDSx\LdapCli\Profile\Profile;
@@ -38,6 +39,8 @@ use const PHP_EOL;
 final class SettingsReaderTest extends TestCase
 {
     private const DN = 'cn=amy,dc=example,dc=com';
+
+    private const BASE_DN = 'dc=example,dc=com';
 
     private const URI = 'ldap://ldap.example.com';
 
@@ -66,6 +69,7 @@ final class SettingsReaderTest extends TestCase
                 $name === 'missing-password'
                     ? self::MISSING
                     : null,
+                new DirectoryLayout(self::BASE_DN),
             ));
         $this->definition = new InputDefinition();
         $this->output = new BufferedOutput();
@@ -137,6 +141,10 @@ final class SettingsReaderTest extends TestCase
         self::assertSame(
             self::DN,
             $settings->credentials?->dn,
+        );
+        self::assertSame(
+            self::BASE_DN,
+            $settings->layout->baseDn,
         );
         self::assertSame(
             '',

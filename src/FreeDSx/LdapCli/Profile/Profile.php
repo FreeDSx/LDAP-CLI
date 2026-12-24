@@ -13,8 +13,8 @@ declare(strict_types=1);
 
 namespace FreeDSx\LdapCli\Profile;
 
-use FreeDSx\Ldap\Entry\Dn;
 use FreeDSx\LdapCli\Connection\Server\ServerTarget;
+use FreeDSx\LdapCli\Directory\DirectoryLayout;
 use FreeDSx\LdapCli\Exception\InvalidInputException;
 
 /**
@@ -34,16 +34,13 @@ readonly class Profile
         public ServerTarget $target,
         public ?string $bindDn = null,
         public ?string $passwordFile = null,
-        public ?string $baseDn = null,
+        public DirectoryLayout $layout = new DirectoryLayout(),
     ) {
         if ($name === '') {
             throw new InvalidInputException('A profile needs a name.');
         }
         if ($passwordFile !== null && $bindDn === null) {
             throw new InvalidInputException('A password file (--password-file) needs a DN to bind as (--bind-dn).');
-        }
-        if ($baseDn !== null && ($baseDn === '' || !Dn::isValid($baseDn))) {
-            throw new InvalidInputException('The base DN is not valid.');
         }
     }
 }

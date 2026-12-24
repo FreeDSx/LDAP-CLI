@@ -15,6 +15,7 @@ namespace FreeDSx\LdapCli\Profile;
 
 use FreeDSx\LdapCli\Connection\Server\ServerTarget;
 use FreeDSx\LdapCli\Connection\Server\ServerUri;
+use FreeDSx\LdapCli\Directory\DirectoryLayout;
 use FreeDSx\LdapCli\Exception\InvalidInputException;
 use FreeDSx\LdapCli\File\AbsolutePath;
 
@@ -48,6 +49,8 @@ class ProfileFormat
 
     private const BASE_DN = 'baseDn';
 
+    private const USERS_PATH = 'usersPath';
+
     private const SETTINGS = [
         self::URI,
         self::START_TLS,
@@ -55,6 +58,7 @@ class ProfileFormat
         self::BIND_DN,
         self::PASSWORD_FILE,
         self::BASE_DN,
+        self::USERS_PATH,
     ];
 
     /**
@@ -69,7 +73,8 @@ class ProfileFormat
                 self::CA_FILE => $profile->target->caFile,
                 self::BIND_DN => $profile->bindDn,
                 self::PASSWORD_FILE => $profile->passwordFile,
-                self::BASE_DN => $profile->baseDn,
+                self::BASE_DN => $profile->layout->baseDn,
+                self::USERS_PATH => $profile->layout->usersPath,
             ],
             static fn(string|bool|null $value): bool => $value !== null && $value !== false,
         );
@@ -119,9 +124,15 @@ class ProfileFormat
                 self::PASSWORD_FILE,
                 $settings[self::PASSWORD_FILE] ?? null,
             ),
-            $this->text(
-                self::BASE_DN,
-                $settings[self::BASE_DN] ?? null,
+            new DirectoryLayout(
+                $this->text(
+                    self::BASE_DN,
+                    $settings[self::BASE_DN] ?? null,
+                ),
+                $this->text(
+                    self::USERS_PATH,
+                    $settings[self::USERS_PATH] ?? null,
+                ),
             ),
         );
     }

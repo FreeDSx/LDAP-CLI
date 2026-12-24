@@ -26,6 +26,7 @@ use FreeDSx\LdapCli\Connection\Settings\SettingsReader;
 use FreeDSx\LdapCli\Connection\Settings\Source\EnvironmentSource;
 use FreeDSx\LdapCli\Connection\Settings\Source\OptionSource;
 use FreeDSx\LdapCli\Connection\Settings\Source\ProfileSource;
+use FreeDSx\LdapCli\Directory\LayoutOptions;
 use FreeDSx\LdapCli\Entry\AttributeArguments;
 use FreeDSx\LdapCli\Entry\EntryAdder;
 use FreeDSx\LdapCli\Entry\LdifEntries;
@@ -76,6 +77,7 @@ class ApplicationFactory
             ProfileSetCommand::NAME => fn(): ProfileSetCommand => new ProfileSetCommand(
                 $this->makeProfileStore(),
                 new OptionSource(),
+                new LayoutOptions(),
                 new PathTrust(),
             ),
         ]));

@@ -13,6 +13,8 @@ declare(strict_types=1);
 
 namespace FreeDSx\LdapCli\Connection\Settings\Source;
 
+use FreeDSx\LdapCli\Directory\DirectoryLayout;
+
 /**
  * The connection settings one source gives.
  *
@@ -27,5 +29,6 @@ readonly class ConnectionValues
         public CredentialValues $credentials = new CredentialValues(),
         public bool $allowCleartext = false,
         public ?string $profile = null,
+        public DirectoryLayout $layout = new DirectoryLayout(),
     ) {}
 }

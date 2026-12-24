@@ -104,6 +104,7 @@ readonly class SettingsReader
                 $errorOutput,
             ),
             $mayCarryPasswords,
+            $profile->layout,
         );
     }
 

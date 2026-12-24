@@ -58,6 +58,7 @@ final class ProfileFormatTest extends TestCase
                 'bindDn' => 'cn=manager,cn=config',
                 'passwordFile' => __FILE__,
                 'baseDn' => 'dc=example,dc=com',
+                'usersPath' => 'ou=staff',
             ],
         ];
     }
@@ -119,6 +120,10 @@ final class ProfileFormatTest extends TestCase
         yield 'an invalid base DN' => [
             self::URI + ['baseDn' => 'example.com'],
             'The base DN is not valid.',
+        ];
+        yield 'a users path without a base DN' => [
+            self::URI + ['usersPath' => 'ou=staff'],
+            'The users path (--users-path) needs a base DN (--base-dn).',
         ];
     }
 }
