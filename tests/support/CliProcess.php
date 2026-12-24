@@ -79,6 +79,7 @@ final class CliProcess
             ],
             env: $environment + [
                 EnvironmentSource::URI => false,
+                EnvironmentSource::PROFILE => false,
                 EnvironmentSource::BIND_DN => false,
                 EnvironmentSource::PASSWORD => false,
                 'XDG_CONFIG_HOME' => self::NO_CONFIG,

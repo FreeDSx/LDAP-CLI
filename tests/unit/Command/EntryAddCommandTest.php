@@ -22,12 +22,14 @@ use FreeDSx\LdapCli\Connection\Settings\ConnectionResolver;
 use FreeDSx\LdapCli\Connection\Settings\SettingsReader;
 use FreeDSx\LdapCli\Connection\Settings\Source\EnvironmentSource;
 use FreeDSx\LdapCli\Connection\Settings\Source\OptionSource;
+use FreeDSx\LdapCli\Connection\Settings\Source\ProfileSource;
 use FreeDSx\LdapCli\Entry\AttributeArguments;
 use FreeDSx\LdapCli\Entry\EntryAdder;
 use FreeDSx\LdapCli\Entry\LdifEntries;
 use FreeDSx\LdapCli\Exception\InvalidInputException;
 use FreeDSx\LdapCli\Password\NewPasswordReader;
 use FreeDSx\LdapCli\Password\PasswordPromptInterface;
+use FreeDSx\LdapCli\Profile\ProfileStore;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
@@ -63,6 +65,7 @@ final class EntryAddCommandTest extends TestCase
             new SettingsReader(
                 new OptionSource(),
                 new EnvironmentSource([EnvironmentSource::URI => 'ldap://ldap.example.com']),
+                new ProfileSource($this->createMock(ProfileStore::class)),
                 new ConnectionResolver(),
                 new BindPasswordReader($this->prompt),
             ),

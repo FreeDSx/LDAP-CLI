@@ -31,26 +31,47 @@ class ConnectionResolver
     /**
      * @throws InvalidInputException
      */
+    public function chooseServer(
+        ConnectionValues $options,
+        ConnectionValues $profile,
+        ConnectionValues $environment,
+    ): ServerUri {
+        return ServerUri::parse(
+            $options->server->uri
+                ?? $profile->server->uri
+                ?? $environment->server->uri
+                ?? throw new InvalidInputException(
+                    'No server was given. Use --uri or FREEDSX_LDAP_URI, or save a profile named "default".',
+                ),
+        );
+    }
+
+    /**
+     * @throws InvalidInputException
+     */
     public function resolve(
         ConnectionValues $options,
+        ConnectionValues $profile,
         ConnectionValues $environment,
     ): ResolvedConnection {
-        $uri = $options->uri
-            ?? $environment->uri
-            ?? throw new InvalidInputException('No server was given. Use --uri or FREEDSX_LDAP_URI.');
-        $target = new ServerTarget(
-            ServerUri::parse($uri),
-            $options->useStartTls,
-            $options->caFile,
+        $server = $this->chooseServer(
+            $options,
+            $profile,
+            $environment,
         );
-        if ($options->allowCleartext && $target->isPrivate()) {
-            throw new InvalidInputException('The --allow-cleartext option is only for an unencrypted ldap:// connection.');
-        }
-
-        $isOtherServer = $environment->uri !== null
-            && $environment->uri !== $uri;
+        $target = $this->target(
+            $server,
+            $options,
+            $profile,
+        );
+        $isOtherServer = $this->isForOtherServer(
+            $environment,
+            $profile,
+            $server,
+        );
         $credentials = $this->credentials(
             $options->credentials,
+            $profile->credentials,
             $isOtherServer
                 ? new CredentialValues()
                 : $environment->credentials,
@@ -61,18 +82,52 @@ class ConnectionResolver
             $credentials,
             $isOtherServer
                 ? $this->otherServerNote($environment->credentials)
-                : $this->otherDnNote(
+                : $this->unusedNote(
                     $options->credentials,
+                    $credentials,
                     $environment->credentials,
                 ),
         );
     }
 
+    private function target(
+        ServerUri $server,
+        ConnectionValues $options,
+        ConnectionValues $profile,
+    ): ServerTarget {
+        $target = new ServerTarget(
+            $server,
+            $options->server->useStartTls || $profile->server->useStartTls,
+            $options->server->caFile ?? $profile->server->caFile,
+        );
+        if ($options->allowCleartext && $target->isPrivate()) {
+            throw new InvalidInputException('The --allow-cleartext option is only for an unencrypted ldap:// connection.');
+        }
+
+        return $target;
+    }
+
+    private function isForOtherServer(
+        ConnectionValues $environment,
+        ConnectionValues $profile,
+        ServerUri $server,
+    ): bool {
+        if ($environment->profile !== null && $environment->profile !== $profile->profile) {
+            return true;
+        }
+
+        return $environment->server->uri !== null
+            && $environment->server->uri !== $server->uri;
+    }
+
     private function credentials(
         CredentialValues $options,
+        CredentialValues $profile,
         CredentialValues $environment,
     ): CredentialValues {
-        $bindDn = $options->bindDn ?? $environment->bindDn;
+        $bindDn = $options->bindDn
+            ?? $profile->bindDn
+            ?? $environment->bindDn;
         if ($bindDn === null && $options->passwordFile !== null) {
             throw new InvalidInputException('The --password-file option needs a DN to bind as. Use --bind-dn.');
         }
@@ -80,10 +135,14 @@ class ConnectionResolver
             return new CredentialValues();
         }
 
-        if ($options->passwordFile !== null || $this->isOtherDn($options, $environment)) {
+        $passwordFile = $options->passwordFile;
+        if ($profile->bindDn === $bindDn) {
+            $passwordFile ??= $profile->passwordFile;
+        }
+        if ($passwordFile !== null || $this->isOtherDn($bindDn, $environment)) {
             return new CredentialValues(
                 $bindDn,
-                $options->passwordFile,
+                $passwordFile,
             );
         }
 
@@ -94,31 +153,43 @@ class ConnectionResolver
     }
 
     private function isOtherDn(
-        CredentialValues $options,
+        ?string $bindDn,
         CredentialValues $environment,
     ): bool {
-        return $options->bindDn !== null
-            && $environment->bindDn !== null
-            && $options->bindDn !== $environment->bindDn;
+        return $environment->bindDn !== null
+            && $environment->bindDn !== $bindDn;
     }
 
     private function otherServerNote(CredentialValues $environment): ?string
     {
         return $environment->isEmpty()
             ? null
-            : 'Ignoring the bind DN and password in the environment. FREEDSX_LDAP_URI names another server.';
+            : 'Ignoring the credentials in the environment. They are for another server or profile.';
     }
 
-    private function otherDnNote(
+    /**
+     * Stays silent about what a typed option replaced.
+     */
+    private function unusedNote(
         CredentialValues $options,
+        CredentialValues $chosen,
         CredentialValues $environment,
     ): ?string {
+        $isOtherDn = $this->isOtherDn(
+            $chosen->bindDn,
+            $environment,
+        );
+        if ($isOtherDn && $options->bindDn === null) {
+            return 'Ignoring the credentials in the environment. The profile names another DN.';
+        }
         if ($environment->password === null || $options->passwordFile !== null) {
             return null;
         }
 
-        return $this->isOtherDn($options, $environment)
-            ? 'Ignoring the password in the environment. FREEDSX_LDAP_BIND_DN names another DN.'
-            : null;
+        return match (true) {
+            $isOtherDn => 'Ignoring the password in the environment. FREEDSX_LDAP_BIND_DN names another DN.',
+            $chosen->passwordFile !== null => 'Ignoring the password in the environment. The profile names a password file.',
+            default => null,
+        };
     }
 }

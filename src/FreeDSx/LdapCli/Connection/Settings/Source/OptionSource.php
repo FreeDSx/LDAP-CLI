@@ -30,6 +30,8 @@ use function sprintf;
  */
 class OptionSource
 {
+    private const PROFILE = 'profile';
+
     private const URI = 'uri';
 
     private const BIND_DN = 'bind-dn';
@@ -57,12 +59,20 @@ class OptionSource
 
     public function define(InputDefinition $definition): void
     {
-        $definition->addOptions($this->savedOptions(self::ENVIRONMENT));
-        $definition->addOption(new InputOption(
-            self::ALLOW_CLEARTEXT,
-            mode: InputOption::VALUE_NONE,
-            description: 'Allow passwords over an unencrypted ldap:// connection',
-        ));
+        $definition->addOptions([
+            new InputOption(
+                self::PROFILE,
+                mode: InputOption::VALUE_REQUIRED,
+                description: 'Saved profile to use instead of --uri, "default" if neither is given '
+                    . '[env: ' . EnvironmentSource::PROFILE . ']',
+            ),
+            ...$this->savedOptions(self::ENVIRONMENT),
+            new InputOption(
+                self::ALLOW_CLEARTEXT,
+                mode: InputOption::VALUE_NONE,
+                description: 'Allow passwords over an unencrypted ldap:// connection',
+            ),
+        ]);
     }
 
     /**
@@ -79,14 +89,16 @@ class OptionSource
     public function read(InputInterface $input): ConnectionValues
     {
         return new ConnectionValues(
-            $this->value(
-                $input,
-                self::URI,
-            ),
-            $input->getOption(self::START_TLS) === true,
-            $this->value(
-                $input,
-                self::CA_FILE,
+            new ServerValues(
+                $this->value(
+                    $input,
+                    self::URI,
+                ),
+                $input->getOption(self::START_TLS) === true,
+                $this->value(
+                    $input,
+                    self::CA_FILE,
+                ),
             ),
             new CredentialValues(
                 $this->value(
@@ -100,6 +112,12 @@ class OptionSource
             ),
             $input->hasOption(self::ALLOW_CLEARTEXT)
                 && $input->getOption(self::ALLOW_CLEARTEXT) === true,
+            $input->hasOption(self::PROFILE)
+                ? $this->value(
+                    $input,
+                    self::PROFILE,
+                )
+                : null,
         );
     }
 

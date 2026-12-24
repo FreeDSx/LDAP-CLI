@@ -120,17 +120,17 @@ class ProfileSetCommand extends Command
         $name = $input->getArgument(self::PROFILE);
         $baseDn = $input->getOption(self::BASE_DN);
         $options = $this->options->read($input);
-        if ($options->uri === null) {
+        if ($options->server->uri === null) {
             throw new InvalidInputException('A profile needs a server. Use --uri.');
         }
 
         return new Profile(
             $name,
             new ServerTarget(
-                ServerUri::parse($options->uri),
-                $options->useStartTls,
+                ServerUri::parse($options->server->uri),
+                $options->server->useStartTls,
                 $this->file(
-                    $options->caFile,
+                    $options->server->caFile,
                     'CA certificate file',
                 ),
             ),

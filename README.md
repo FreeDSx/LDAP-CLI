@@ -24,6 +24,7 @@ Every command that talks to a server takes these options:
 | Option | Environment variable | Description |
 |---|---|---|
 | `--uri` | `FREEDSX_LDAP_URI` | `ldap://host`, `ldaps://host` or `ldapi://%2Fpath%2Fto%2Fsocket` |
+| `--profile` | `FREEDSX_LDAP_PROFILE` | A [saved profile](#profileset-profilelist-and-profileremove) to use instead of `--uri`. |
 | `--bind-dn` | `FREEDSX_LDAP_BIND_DN` | The DN to bind as. The bind is anonymous without one. |
 | `--password-file` | `FREEDSX_LDAP_PASSWORD` | A file holding the password. The variable holds the password itself. |
 | `--starttls` | | Encrypt an `ldap://` connection. |
@@ -32,8 +33,12 @@ Every command that talks to a server takes these options:
 
 On a terminal, you are asked for the password if it is not given.
 
-An option wins over its variable. The bind DN and password in the environment are only used with the server in
-`FREEDSX_LDAP_URI`, if it is set. The password is only used with the DN in `FREEDSX_LDAP_BIND_DN`, if it is set.
+Give a server or a profile, not both. The profile named `default` is used when neither is given. Add `-v` to see which
+server is used.
+
+An option wins over the profile, and the profile wins over the environment. The bind DN and password in the environment
+are only used with the server in `FREEDSX_LDAP_URI` or the profile in `FREEDSX_LDAP_PROFILE`, if one is set. The password
+is only used with the DN in `FREEDSX_LDAP_BIND_DN`, if it is set. A saved password file is only used with the saved DN.
 
 # Commands
 

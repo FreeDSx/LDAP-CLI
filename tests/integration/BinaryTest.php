@@ -75,7 +75,7 @@ final class BinaryTest extends TestCase
             $process->getOutput(),
         );
         self::assertStringContainsString(
-            'FREEDSX_LDAP_URI names another server.',
+            'Ignoring the credentials in the environment.',
             $process->getErrorOutput(),
         );
         self::assertStringContainsString(

@@ -15,17 +15,23 @@ namespace FreeDSx\LdapCli\Connection\Settings;
 
 use FreeDSx\LdapCli\Connection\BindCredentials;
 use FreeDSx\LdapCli\Connection\ConnectionSettings;
+use FreeDSx\LdapCli\Connection\Server\ServerUri;
+use FreeDSx\LdapCli\Connection\Settings\Source\ConnectionValues;
 use FreeDSx\LdapCli\Connection\Settings\Source\CredentialValues;
 use FreeDSx\LdapCli\Connection\Settings\Source\EnvironmentSource;
 use FreeDSx\LdapCli\Connection\Settings\Source\OptionSource;
+use FreeDSx\LdapCli\Connection\Settings\Source\ProfileSource;
 use FreeDSx\LdapCli\Exception\InvalidInputException;
 use FreeDSx\LdapCli\File\FileReader;
+use FreeDSx\LdapCli\Output\PrintableText;
 use Symfony\Component\Console\Input\InputDefinition;
 use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Output\OutputInterface;
 
+use function in_array;
+
 /**
- * Turns the options and the environment into checked connection settings.
+ * Turns the options, the profile and the environment into checked connection settings.
  *
  * @internal
  *
@@ -36,6 +42,7 @@ readonly class SettingsReader
     public function __construct(
         private OptionSource $options,
         private EnvironmentSource $environment,
+        private ProfileSource $profiles,
         private ConnectionResolver $resolver,
         private BindPasswordReader $passwords,
     ) {}
@@ -53,20 +60,34 @@ readonly class SettingsReader
         OutputInterface $errorOutput,
     ): ConnectionSettings {
         $options = $this->options->read($input);
+        $environment = $this->environment->read();
+        $profile = $this->profiles->read(
+            $options,
+            $environment,
+        );
+        $this->showServer(
+            $this->resolver->chooseServer(
+                $options,
+                $profile,
+                $environment,
+            ),
+            $profile->profile,
+            $errorOutput,
+        );
         $resolved = $this->resolver->resolve(
             $options,
-            $this->environment->read(),
+            $profile,
+            $environment,
         );
         if ($resolved->note !== null) {
             $errorOutput->writeln($resolved->note);
         }
 
-        if ($resolved->target->caFile !== null) {
-            FileReader::assertReadable(
-                $resolved->target->caFile,
-                'CA certificate file',
-            );
-        }
+        $this->assertFilesReadable(
+            $resolved,
+            $options,
+            $profile->profile,
+        );
         $mayCarryPasswords = $resolved->target->isPrivate()
             || $options->allowCleartext;
         if ($resolved->credentials->bindDn !== null && !$mayCarryPasswords) {
@@ -84,6 +105,55 @@ readonly class SettingsReader
             ),
             $mayCarryPasswords,
         );
+    }
+
+    private function showServer(
+        ServerUri $server,
+        ?string $profile,
+        OutputInterface $errorOutput,
+    ): void {
+        $message = "Using $server->uri";
+        $errorOutput->writeln(
+            PrintableText::escape($profile === null
+                ? $message
+                : "$message from the profile \"$profile\""),
+            OutputInterface::OUTPUT_RAW | OutputInterface::VERBOSITY_VERBOSE,
+        );
+    }
+
+    /**
+     * Names the profile when a file it saved cannot be read.
+     */
+    private function assertFilesReadable(
+        ResolvedConnection $resolved,
+        ConnectionValues $options,
+        ?string $profile,
+    ): void {
+        $typed = [
+            $options->server->caFile,
+            $options->credentials->passwordFile,
+        ];
+        $files = [
+            'CA certificate file' => $resolved->target->caFile,
+            'password file' => $resolved->credentials->passwordFile,
+        ];
+        foreach ($files as $description => $file) {
+            if ($file === null) {
+                continue;
+            }
+
+            $isTyped = in_array(
+                $file,
+                $typed,
+                true,
+            );
+            FileReader::assertReadable(
+                $file,
+                $isTyped
+                    ? $description
+                    : "$description of the profile \"$profile\"",
+            );
+        }
     }
 
     private function bindCredentials(

@@ -26,6 +26,8 @@ readonly class EnvironmentSource
 {
     public const URI = 'FREEDSX_LDAP_URI';
 
+    public const PROFILE = 'FREEDSX_LDAP_PROFILE';
+
     public const BIND_DN = 'FREEDSX_LDAP_BIND_DN';
 
     public const PASSWORD = 'FREEDSX_LDAP_PASSWORD';
@@ -41,11 +43,12 @@ readonly class EnvironmentSource
     public function read(): ConnectionValues
     {
         return new ConnectionValues(
-            uri: $this->value(self::URI),
-            credentials: new CredentialValues(
+            new ServerValues($this->value(self::URI)),
+            new CredentialValues(
                 bindDn: $this->value(self::BIND_DN),
                 password: $this->value(self::PASSWORD),
             ),
+            profile: $this->value(self::PROFILE),
         );
     }
 

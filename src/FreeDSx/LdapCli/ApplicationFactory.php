@@ -25,6 +25,7 @@ use FreeDSx\LdapCli\Connection\Settings\ConnectionResolver;
 use FreeDSx\LdapCli\Connection\Settings\SettingsReader;
 use FreeDSx\LdapCli\Connection\Settings\Source\EnvironmentSource;
 use FreeDSx\LdapCli\Connection\Settings\Source\OptionSource;
+use FreeDSx\LdapCli\Connection\Settings\Source\ProfileSource;
 use FreeDSx\LdapCli\Entry\AttributeArguments;
 use FreeDSx\LdapCli\Entry\EntryAdder;
 use FreeDSx\LdapCli\Entry\LdifEntries;
@@ -114,6 +115,7 @@ class ApplicationFactory
         return new SettingsReader(
             new OptionSource(),
             new EnvironmentSource(getenv()),
+            new ProfileSource($this->makeProfileStore()),
             new ConnectionResolver(),
             new BindPasswordReader($prompt),
         );

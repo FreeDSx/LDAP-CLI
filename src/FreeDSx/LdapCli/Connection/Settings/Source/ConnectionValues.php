@@ -23,10 +23,9 @@ namespace FreeDSx\LdapCli\Connection\Settings\Source;
 readonly class ConnectionValues
 {
     public function __construct(
-        public ?string $uri = null,
-        public bool $useStartTls = false,
-        public ?string $caFile = null,
+        public ServerValues $server = new ServerValues(),
         public CredentialValues $credentials = new CredentialValues(),
         public bool $allowCleartext = false,
+        public ?string $profile = null,
     ) {}
 }
