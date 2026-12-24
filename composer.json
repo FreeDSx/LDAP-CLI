@@ -21,6 +21,7 @@
     "symfony/console": "^7.4 || ^8.0"
   },
   "require-dev": {
+    "freedsx/socket": "dev-main#be17893",
     "phpunit/phpunit": "^11",
     "symplify/easy-coding-standard": "^13.3",
     "phpstan/phpstan": "^2.1",
