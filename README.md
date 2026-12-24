@@ -66,6 +66,24 @@ Without a terminal, a password can only be given in LDIF.
 
 Entries are added one at a time. The command stops at the first one that fails, and entries already added are kept.
 
+## profile:set, profile:list and profile:remove
+
+Save the connection settings for a server under a name:
+
+```bash
+bin/freedsx-ldap profile:set default --uri ldaps://ldap.example.com --ca-file ca.pem \
+    --bind-dn cn=manager,cn=config --base-dn dc=example,dc=com
+bin/freedsx-ldap profile:list
+bin/freedsx-ldap profile:remove default
+```
+
+A profile is saved as a whole, from the options alone. Use `--force` to replace one. A password is never saved, only the
+path given with `--password-file`.
+
+Profiles are kept in `~/.config/freedsx-ldap/config.json`, under `XDG_CONFIG_HOME` if it is set, or in
+`%APPDATA%\freedsx-ldap\config.json` on Windows. Except on Windows, the file is refused if it belongs to another user or
+other users can change it. A file that belongs to root is accepted.
+
 # Exit Codes
 
 | Code | Meaning |

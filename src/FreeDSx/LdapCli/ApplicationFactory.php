@@ -15,6 +15,9 @@ namespace FreeDSx\LdapCli;
 
 use Composer\InstalledVersions;
 use FreeDSx\LdapCli\Command\EntryAddCommand;
+use FreeDSx\LdapCli\Command\Profile\ProfileListCommand;
+use FreeDSx\LdapCli\Command\Profile\ProfileRemoveCommand;
+use FreeDSx\LdapCli\Command\Profile\ProfileSetCommand;
 use FreeDSx\LdapCli\Connection\ClientFactory;
 use FreeDSx\LdapCli\Connection\Server\ServerConnector;
 use FreeDSx\LdapCli\Connection\Settings\BindPasswordReader;
@@ -25,10 +28,15 @@ use FreeDSx\LdapCli\Connection\Settings\Source\OptionSource;
 use FreeDSx\LdapCli\Entry\AttributeArguments;
 use FreeDSx\LdapCli\Entry\EntryAdder;
 use FreeDSx\LdapCli\Entry\LdifEntries;
+use FreeDSx\LdapCli\File\PathTrust;
 use FreeDSx\LdapCli\Output\FailureReporter;
 use FreeDSx\LdapCli\Password\ConsolePasswordPrompt;
 use FreeDSx\LdapCli\Password\NewPasswordReader;
 use FreeDSx\LdapCli\Password\PasswordPromptInterface;
+use FreeDSx\LdapCli\Profile\ProfileFile;
+use FreeDSx\LdapCli\Profile\ProfileFormat;
+use FreeDSx\LdapCli\Profile\ProfilePath;
+use FreeDSx\LdapCli\Profile\ProfileStore;
 use Symfony\Component\Console\Application;
 use Symfony\Component\Console\CommandLoader\FactoryCommandLoader;
 use Symfony\Component\Console\Helper\QuestionHelper;
@@ -57,6 +65,18 @@ class ApplicationFactory
         );
         $application->setCommandLoader(new FactoryCommandLoader([
             EntryAddCommand::NAME => $this->makeEntryAddCommand(...),
+            ProfileListCommand::NAME => fn(): ProfileListCommand => new ProfileListCommand(
+                $this->makeProfileStore(),
+                new ProfileFormat(),
+            ),
+            ProfileRemoveCommand::NAME => fn(): ProfileRemoveCommand => new ProfileRemoveCommand(
+                $this->makeProfileStore(),
+            ),
+            ProfileSetCommand::NAME => fn(): ProfileSetCommand => new ProfileSetCommand(
+                $this->makeProfileStore(),
+                new OptionSource(),
+                new PathTrust(),
+            ),
         ]));
 
         return $application;
@@ -73,6 +93,19 @@ class ApplicationFactory
             new LdifEntries(),
             new NewPasswordReader($prompt),
             new EntryAdder(),
+        );
+    }
+
+    private function makeProfileStore(): ProfileStore
+    {
+        $path = new ProfilePath(getenv());
+
+        return new ProfileStore(
+            new ProfileFile(
+                $path->find(),
+                new PathTrust(),
+            ),
+            new ProfileFormat(),
         );
     }
 

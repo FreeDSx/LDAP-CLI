@@ -16,12 +16,12 @@ namespace FreeDSx\LdapCli;
 use FreeDSx\LdapCli\Exception\AddFailedException;
 use FreeDSx\LdapCli\Exception\CliExceptionInterface;
 use FreeDSx\LdapCli\Exception\InvalidInputException;
+use FreeDSx\LdapCli\Output\ErrorOutput;
 use FreeDSx\LdapCli\Output\FailureReporter;
 use Symfony\Component\Console\Application;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Exception\ExceptionInterface;
 use Symfony\Component\Console\Input\InputInterface;
-use Symfony\Component\Console\Output\ConsoleOutputInterface;
 use Symfony\Component\Console\Output\OutputInterface;
 use Throwable;
 
@@ -65,9 +65,7 @@ class CliApplication extends Application
         } catch (Throwable $e) {
             $this->report(
                 $e,
-                $output instanceof ConsoleOutputInterface
-                    ? $output->getErrorOutput()
-                    : $output,
+                ErrorOutput::of($output),
             );
 
             return $this->exitCode($e);

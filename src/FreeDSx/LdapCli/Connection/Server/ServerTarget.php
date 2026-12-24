@@ -13,6 +13,8 @@ declare(strict_types=1);
 
 namespace FreeDSx\LdapCli\Connection\Server;
 
+use FreeDSx\LdapCli\Exception\InvalidInputException;
+
 /**
  * A server and how its connection is encrypted.
  *
@@ -22,11 +24,23 @@ namespace FreeDSx\LdapCli\Connection\Server;
  */
 readonly class ServerTarget
 {
+    /**
+     * @throws InvalidInputException
+     */
     public function __construct(
         public ServerUri $server,
         public bool $useStartTls = false,
         public ?string $caFile = null,
-    ) {}
+    ) {
+        if ($useStartTls && ($server->isSsl || $server->isSocket)) {
+            throw new InvalidInputException('StartTLS (--starttls) is only for an ldap:// server.');
+        }
+        if ($caFile !== null && !$this->isEncrypted()) {
+            throw new InvalidInputException(
+                'A CA certificate (--ca-file) needs an encrypted connection. Use ldaps:// or --starttls.',
+            );
+        }
+    }
 
     public function isEncrypted(): bool
     {

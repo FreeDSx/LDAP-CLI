@@ -25,6 +25,8 @@ final class CliProcess
 {
     private const BINARY = __DIR__ . '/../../bin/freedsx-ldap';
 
+    private const NO_CONFIG = __DIR__ . '/missing';
+
     private const TIMEOUT = 20;
 
     /**
@@ -79,6 +81,8 @@ final class CliProcess
                 EnvironmentSource::URI => false,
                 EnvironmentSource::BIND_DN => false,
                 EnvironmentSource::PASSWORD => false,
+                'XDG_CONFIG_HOME' => self::NO_CONFIG,
+                'APPDATA' => self::NO_CONFIG,
             ],
             timeout: self::TIMEOUT,
         );

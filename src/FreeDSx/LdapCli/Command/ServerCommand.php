@@ -19,9 +19,9 @@ use FreeDSx\LdapCli\Connection\Server\ServerConnector;
 use FreeDSx\LdapCli\Connection\Settings\SettingsReader;
 use FreeDSx\LdapCli\Exception\ConnectFailedException;
 use FreeDSx\LdapCli\Exception\InvalidInputException;
+use FreeDSx\LdapCli\Output\ErrorOutput;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputInterface;
-use Symfony\Component\Console\Output\ConsoleOutputInterface;
 use Symfony\Component\Console\Output\OutputInterface;
 
 /**
@@ -54,15 +54,8 @@ abstract class ServerCommand extends Command
     ): ConnectionSettings {
         return $this->settings->read(
             $input,
-            $this->errorOutput($output),
+            ErrorOutput::of($output),
         );
-    }
-
-    protected function errorOutput(OutputInterface $output): OutputInterface
-    {
-        return $output instanceof ConsoleOutputInterface
-            ? $output->getErrorOutput()
-            : $output;
     }
 
     /**

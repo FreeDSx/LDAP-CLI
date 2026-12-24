@@ -20,6 +20,7 @@ use FreeDSx\LdapCli\Entry\EntryAdder;
 use FreeDSx\LdapCli\Entry\LdifEntries;
 use FreeDSx\LdapCli\Entry\NewEntry;
 use FreeDSx\LdapCli\Exception\InvalidInputException;
+use FreeDSx\LdapCli\Output\ErrorOutput;
 use FreeDSx\LdapCli\Output\PrintableText;
 use FreeDSx\LdapCli\Password\NewPasswordReader;
 use Symfony\Component\Console\Attribute\AsCommand;
@@ -185,7 +186,7 @@ class EntryAddCommand extends ServerCommand
                 $attribute->add($this->passwords->read(
                     $entry->dn(),
                     $input,
-                    $this->errorOutput($output),
+                    ErrorOutput::of($output),
                 ));
             }
         }

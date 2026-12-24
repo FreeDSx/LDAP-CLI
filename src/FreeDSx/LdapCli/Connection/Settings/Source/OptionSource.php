@@ -42,41 +42,35 @@ class OptionSource
 
     private const ALLOW_CLEARTEXT = 'allow-cleartext';
 
+    private const DESCRIPTIONS = [
+        self::URI => 'Server as ldap://, ldaps:// or ldapi://%2Fpath%2Fto%2Fsocket',
+        self::BIND_DN => 'DN to bind as',
+        self::PASSWORD_FILE => 'File holding the password, asked for otherwise',
+        self::CA_FILE => 'CA certificate to verify the server with',
+    ];
+
+    private const ENVIRONMENT = [
+        self::URI => ' [env: ' . EnvironmentSource::URI . ']',
+        self::BIND_DN => ' [env: ' . EnvironmentSource::BIND_DN . ']',
+        self::PASSWORD_FILE => ' [env: ' . EnvironmentSource::PASSWORD . ', the password itself]',
+    ];
+
     public function define(InputDefinition $definition): void
     {
-        $definition->addOptions([
-            new InputOption(
-                self::URI,
-                mode: InputOption::VALUE_REQUIRED,
-                description: 'Server as ldap://, ldaps:// or ldapi://%2Fpath%2Fto%2Fsocket [env: ' . EnvironmentSource::URI . ']',
-            ),
-            new InputOption(
-                self::BIND_DN,
-                mode: InputOption::VALUE_REQUIRED,
-                description: 'DN to bind as [env: ' . EnvironmentSource::BIND_DN . ']',
-            ),
-            new InputOption(
-                self::PASSWORD_FILE,
-                mode: InputOption::VALUE_REQUIRED,
-                description: 'File holding the password, asked for otherwise '
-                    . '[env: ' . EnvironmentSource::PASSWORD . ', the password itself]',
-            ),
-            new InputOption(
-                self::START_TLS,
-                mode: InputOption::VALUE_NONE,
-                description: 'Encrypt an ldap:// connection with StartTLS',
-            ),
-            new InputOption(
-                self::CA_FILE,
-                mode: InputOption::VALUE_REQUIRED,
-                description: 'CA certificate to verify the server with',
-            ),
-            new InputOption(
-                self::ALLOW_CLEARTEXT,
-                mode: InputOption::VALUE_NONE,
-                description: 'Allow passwords over an unencrypted ldap:// connection',
-            ),
-        ]);
+        $definition->addOptions($this->savedOptions(self::ENVIRONMENT));
+        $definition->addOption(new InputOption(
+            self::ALLOW_CLEARTEXT,
+            mode: InputOption::VALUE_NONE,
+            description: 'Allow passwords over an unencrypted ldap:// connection',
+        ));
+    }
+
+    /**
+     * Defines only what a profile can save, which never comes from the environment.
+     */
+    public function defineForProfile(InputDefinition $definition): void
+    {
+        $definition->addOptions($this->savedOptions());
     }
 
     /**
@@ -104,8 +98,33 @@ class OptionSource
                     self::PASSWORD_FILE,
                 ),
             ),
-            $input->getOption(self::ALLOW_CLEARTEXT) === true,
+            $input->hasOption(self::ALLOW_CLEARTEXT)
+                && $input->getOption(self::ALLOW_CLEARTEXT) === true,
         );
+    }
+
+    /**
+     * @param array<string, string> $environment
+     *
+     * @return list<InputOption>
+     */
+    private function savedOptions(array $environment = []): array
+    {
+        $options = [];
+        foreach (self::DESCRIPTIONS as $name => $description) {
+            $options[] = new InputOption(
+                $name,
+                mode: InputOption::VALUE_REQUIRED,
+                description: $description . ($environment[$name] ?? ''),
+            );
+        }
+        $options[] = new InputOption(
+            self::START_TLS,
+            mode: InputOption::VALUE_NONE,
+            description: 'Encrypt an ldap:// connection with StartTLS',
+        );
+
+        return $options;
     }
 
     private function value(

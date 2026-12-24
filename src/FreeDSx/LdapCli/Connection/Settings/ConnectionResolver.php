@@ -43,7 +43,6 @@ class ConnectionResolver
             $options->useStartTls,
             $options->caFile,
         );
-        $this->assertOptionsFitServer($target);
         if ($options->allowCleartext && $target->isPrivate()) {
             throw new InvalidInputException('The --allow-cleartext option is only for an unencrypted ldap:// connection.');
         }
@@ -92,16 +91,6 @@ class ConnectionResolver
             $bindDn,
             password: $environment->password,
         );
-    }
-
-    private function assertOptionsFitServer(ServerTarget $target): void
-    {
-        if ($target->useStartTls && ($target->server->isSsl || $target->server->isSocket)) {
-            throw new InvalidInputException('The --starttls option is only for an ldap:// server.');
-        }
-        if ($target->caFile !== null && !$target->isEncrypted()) {
-            throw new InvalidInputException('The --ca-file option needs an encrypted connection. Use ldaps:// or --starttls.');
-        }
     }
 
     private function isOtherDn(
