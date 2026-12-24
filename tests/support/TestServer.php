@@ -49,6 +49,8 @@ final class TestServer
 
     public const BASE_DN = 'dc=example,dc=com';
 
+    public const POLICY_DN = 'cn=policy,dc=example,dc=com';
+
     public const MANAGER_DN = 'cn=manager,cn=config';
 
     public const MANAGER_PASSWORD = 'manager-secret';

@@ -13,6 +13,9 @@ declare(strict_types=1);
 
 namespace Tests\Unit\FreeDSx\LdapCli\Output;
 
+use FreeDSx\Ldap\Control\ControlBag;
+use FreeDSx\Ldap\Control\PwdPolicyError;
+use FreeDSx\Ldap\Control\PwdPolicyResponseControl;
 use FreeDSx\Ldap\Entry\Entry;
 use FreeDSx\Ldap\Exception\BindException;
 use FreeDSx\Ldap\Exception\ConnectionException;
@@ -153,6 +156,22 @@ final class FailureReporterTest extends TestCase
             ),
             ['cn=amy,dc=example,dc=com was not added: the server refers the request to ldap://main.example.com/'],
         ];
+        yield 'a password the policy refuses for a known reason' => [
+            new AddFailedException(
+                new NewEntry($entry),
+                0,
+                self::policyRefusal(PwdPolicyError::PASSWORD_TOO_SHORT),
+            ),
+            ['cn=amy,dc=example,dc=com was not added: constraintViolation (19): The password is too short.'],
+        ];
+        yield 'a password the policy refuses for another reason' => [
+            new AddFailedException(
+                new NewEntry($entry),
+                0,
+                self::policyRefusal(PwdPolicyError::INSUFFICIENT_PASSWORD_QUALITY),
+            ),
+            ['cn=amy,dc=example,dc=com was not added: constraintViolation (19): Refused.'],
+        ];
         yield 'a refused search' => [
             new SearchFailedException(
                 'dc=example,dc=com',
@@ -177,5 +196,14 @@ final class FailureReporterTest extends TestCase
                 'Entries added before it: 3. The rest of the LDIF was not sent.',
             ],
         ];
+    }
+
+    private static function policyRefusal(int $error): OperationException
+    {
+        return OperationException::relayed(
+            'Refused.',
+            19,
+            controls: new ControlBag(new PwdPolicyResponseControl(error: $error)),
+        );
     }
 }

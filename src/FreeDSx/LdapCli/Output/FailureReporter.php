@@ -13,6 +13,8 @@ declare(strict_types=1);
 
 namespace FreeDSx\LdapCli\Output;
 
+use FreeDSx\Ldap\Control\PwdPolicyError;
+use FreeDSx\Ldap\Control\PwdPolicyResponseControl;
 use FreeDSx\Ldap\Exception\BindException;
 use FreeDSx\Ldap\Exception\OperationException;
 use FreeDSx\Ldap\Exception\ReferralException;
@@ -38,6 +40,12 @@ use function str_ends_with;
  */
 class FailureReporter
 {
+    private const POLICY_REASONS = [
+        PwdPolicyError::PASSWORD_TOO_SHORT => 'The password is too short.',
+        PwdPolicyError::PASSWORD_TOO_YOUNG => 'The password was changed too recently.',
+        PwdPolicyError::PASSWORD_IN_HISTORY => 'The password was used before.',
+    ];
+
     public function report(
         CliExceptionInterface $failure,
         OutputInterface $output,
@@ -140,7 +148,7 @@ class FailureReporter
             ),
             $reason instanceof OperationException => $this->result(
                 $reason->getCode(),
-                $reason->getDiagnostic(),
+                $this->policyReason($reason) ?? $reason->getDiagnostic(),
             ),
             $reason instanceof BindException && $reason->isAnswered() => $this->result(
                 $reason->getCode(),
@@ -148,6 +156,18 @@ class FailureReporter
             ),
             default => $this->innermost($reason)->getMessage(),
         };
+    }
+
+    private function policyReason(OperationException $reason): ?string
+    {
+        $error = $reason
+            ->controls()
+            ->getByClass(PwdPolicyResponseControl::class)
+            ?->getError();
+
+        return $error === null
+            ? null
+            : self::POLICY_REASONS[$error] ?? null;
     }
 
     private function result(

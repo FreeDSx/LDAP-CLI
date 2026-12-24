@@ -13,22 +13,18 @@ declare(strict_types=1);
 
 namespace FreeDSx\LdapCli\User;
 
+use FreeDSx\Ldap\Controls;
 use FreeDSx\Ldap\Exception\OperationException;
 use FreeDSx\Ldap\LdapClient;
-use FreeDSx\Ldap\LdapUrl;
-use FreeDSx\Ldap\Operation\Response\SearchResponse;
 use FreeDSx\Ldap\Operation\ResultCode;
-use FreeDSx\Ldap\Operations;
-use FreeDSx\Ldap\Search\Filters;
 use FreeDSx\LdapCli\Directory\DirectoryLayout;
 use FreeDSx\LdapCli\Entry\EntryAdder;
+use FreeDSx\LdapCli\Entry\EntryFinder;
 use FreeDSx\LdapCli\Entry\NewEntry;
 use FreeDSx\LdapCli\Exception\AddFailedException;
+use FreeDSx\LdapCli\Exception\IncompleteSearchException;
 use FreeDSx\LdapCli\Exception\RuntimeException;
-use FreeDSx\LdapCli\Exception\SearchFailedException;
-use Throwable;
 
-use function implode;
 use function iterator_to_array;
 use function sprintf;
 
@@ -41,9 +37,10 @@ use function sprintf;
  */
 readonly class UserAdder
 {
-    private const NO_ATTRIBUTES = '1.1';
-
-    public function __construct(private EntryAdder $entries) {}
+    public function __construct(
+        private EntryFinder $finder,
+        private EntryAdder $entries,
+    ) {}
 
     /**
      * @throws RuntimeException
@@ -55,21 +52,23 @@ readonly class UserAdder
         DirectoryLayout $layout,
     ): void {
         $this->assertNotTaken(
+            $client,
             $uid,
-            $this->search(
-                $client,
-                $uid,
-                (string) $layout->baseDn,
-            ),
+            (string) $layout->baseDn,
+        );
+        // Without this, a server does not say which rule of the password policy refused the password.
+        $request = new NewEntry(
+            $entry->entry,
+            [Controls::pwdPolicy(criticality: false)],
         );
 
         try {
             iterator_to_array($this->entries->add(
                 $client,
-                [$entry],
+                [$request],
             ));
         } catch (AddFailedException $e) {
-            if (!$this->isMissing($e->reason)) {
+            if (!$this->isMissing($e)) {
                 throw $e;
             }
 
@@ -84,87 +83,30 @@ readonly class UserAdder
     }
 
     private function assertNotTaken(
-        string $uid,
-        SearchResponse $response,
-    ): void {
-        $holder = $response
-            ->getEntries()
-            ->first();
-        if ($holder !== null) {
-            throw new RuntimeException(sprintf(
-                'The username %s is taken by %s.',
-                $uid,
-                $holder->getDn()->toString(),
-            ));
-        }
-        if ($response->getResultCode() !== ResultCode::REFERRAL && $response->getReferralResults() === []) {
-            return;
-        }
-
-        throw new RuntimeException(sprintf(
-            'The username %s cannot be checked, as the server refers the search to %s.',
-            $uid,
-            implode(
-                ' ',
-                $this->referrals($response),
-            ) ?: 'another server',
-        ));
-    }
-
-    private function search(
         LdapClient $client,
         string $uid,
         string $baseDn,
-    ): SearchResponse {
-        $request = Operations::search(
-            Filters::equal(
+    ): void {
+        try {
+            $holders = $this->finder->find(
+                $client,
+                $baseDn,
                 'uid',
                 $uid,
-            ),
-            self::NO_ATTRIBUTES,
-        );
-
-        try {
-            /** @var SearchResponse $response */
-            $response = $client
-                ->sendAndReceive($request->base($baseDn))
-                ->getResponse();
-        } catch (Throwable $e) {
-            if (!$this->isMissing($e)) {
-                throw new SearchFailedException(
-                    $baseDn,
-                    $e,
-                );
-            }
-
-            throw new RuntimeException(
-                "The base DN $baseDn does not exist. Check --base-dn or the profile.",
-                previous: $e,
             );
+        } catch (IncompleteSearchException $e) {
+            $holders = $e->dns ?: throw $e;
+        }
+        if ($holders === []) {
+            return;
         }
 
-        return $response;
+        throw new RuntimeException("The username $uid is taken by $holders[0].");
     }
 
-    /**
-     * @return array<LdapUrl>
-     */
-    private function referrals(SearchResponse $response): array
+    private function isMissing(AddFailedException $failure): bool
     {
-        $referrals = [...$response->getReferrals()];
-        foreach ($response->getReferralResults() as $result) {
-            $referrals = [
-                ...$referrals,
-                ...$result->getReferrals(),
-            ];
-        }
-
-        return $referrals;
-    }
-
-    private function isMissing(Throwable $reason): bool
-    {
-        return $reason instanceof OperationException
-            && $reason->getCode() === ResultCode::NO_SUCH_OBJECT;
+        return $failure->reason instanceof OperationException
+            && $failure->reason->getCode() === ResultCode::NO_SUCH_OBJECT;
     }
 }

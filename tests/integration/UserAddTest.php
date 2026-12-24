@@ -143,6 +143,35 @@ final class UserAddTest extends TestCase
         );
     }
 
+    public function test_it_should_say_which_rule_of_the_policy_refused_the_password(): void
+    {
+        $this->execute([
+            'entry:add',
+            TestServer::POLICY_DN,
+            'objectClass=device',
+            'objectClass=pwdPolicy',
+            'pwdAttribute=userPassword',
+            'pwdMinLength=8',
+        ]);
+
+        $process = $this->execute([
+            'user:add',
+            'amy',
+            ...self::NAMES,
+            ...self::LOCATION,
+            '--new-password-file',
+            $this->directory->write(
+                'new-password',
+                'short',
+            ),
+        ]);
+
+        self::assertSame(
+            self::AMY . " was not added: constraintViolation (19): The password is too short.\n",
+            $process->getErrorOutput(),
+        );
+    }
+
     public function test_it_should_refuse_a_username_that_is_taken_elsewhere(): void
     {
         $this->execute([

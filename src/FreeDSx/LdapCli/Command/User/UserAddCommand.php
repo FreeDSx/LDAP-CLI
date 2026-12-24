@@ -11,8 +11,9 @@ declare(strict_types=1);
  * file that was distributed with this source code.
  */
 
-namespace FreeDSx\LdapCli\Command;
+namespace FreeDSx\LdapCli\Command\User;
 
+use FreeDSx\LdapCli\Command\ServerCommand;
 use FreeDSx\LdapCli\Connection\Server\ServerConnector;
 use FreeDSx\LdapCli\Connection\Settings\SettingsReader;
 use FreeDSx\LdapCli\Directory\LayoutOptions;

@@ -11,14 +11,14 @@ declare(strict_types=1);
  * file that was distributed with this source code.
  */
 
-namespace Tests\Unit\FreeDSx\LdapCli\Command;
+namespace Tests\Unit\FreeDSx\LdapCli\Command\User;
 
 use FreeDSx\Ldap\LdapClient;
 use FreeDSx\Ldap\Operation\LdapResult;
 use FreeDSx\Ldap\Operation\Response\SearchResponse;
 use FreeDSx\Ldap\Operation\ResultCode;
 use FreeDSx\Ldap\Protocol\LdapMessageResponse;
-use FreeDSx\LdapCli\Command\UserAddCommand;
+use FreeDSx\LdapCli\Command\User\UserAddCommand;
 use FreeDSx\LdapCli\Connection\ClientFactory;
 use FreeDSx\LdapCli\Connection\Server\ServerConnector;
 use FreeDSx\LdapCli\Connection\Settings\BindPasswordReader;
@@ -30,6 +30,7 @@ use FreeDSx\LdapCli\Connection\Settings\Source\ProfileSource;
 use FreeDSx\LdapCli\Directory\LayoutOptions;
 use FreeDSx\LdapCli\Entry\AttributeArguments;
 use FreeDSx\LdapCli\Entry\EntryAdder;
+use FreeDSx\LdapCli\Entry\EntryFinder;
 use FreeDSx\LdapCli\Exception\InvalidInputException;
 use FreeDSx\LdapCli\Password\NewPasswordReader;
 use FreeDSx\LdapCli\Password\PasswordPromptInterface;
@@ -70,7 +71,10 @@ final class UserAddCommandTest extends TestCase
             new LayoutOptions(),
             new AttributeArguments(),
             new NewPasswordReader($prompt),
-            new UserAdder(new EntryAdder()),
+            new UserAdder(
+                new EntryFinder(),
+                new EntryAdder(),
+            ),
         ));
     }
 

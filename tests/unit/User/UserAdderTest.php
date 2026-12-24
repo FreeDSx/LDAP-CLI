@@ -17,120 +17,100 @@ use FreeDSx\Ldap\Entry\Entry;
 use FreeDSx\Ldap\Exception\ConnectionException;
 use FreeDSx\Ldap\Exception\OperationException;
 use FreeDSx\Ldap\LdapClient;
-use FreeDSx\Ldap\LdapUrl;
-use FreeDSx\Ldap\Operation\LdapResult;
-use FreeDSx\Ldap\Operation\Response\SearchResponse;
-use FreeDSx\Ldap\Operation\Response\SearchResultEntry;
-use FreeDSx\Ldap\Operation\Response\SearchResultReference;
 use FreeDSx\Ldap\Operation\ResultCode;
-use FreeDSx\Ldap\Protocol\LdapMessageResponse;
-use FreeDSx\Ldap\Search\Result\EntryResult;
-use FreeDSx\Ldap\Search\Result\ReferralResult;
 use FreeDSx\LdapCli\Directory\DirectoryLayout;
 use FreeDSx\LdapCli\Entry\EntryAdder;
+use FreeDSx\LdapCli\Entry\EntryFinder;
 use FreeDSx\LdapCli\Entry\NewEntry;
 use FreeDSx\LdapCli\Exception\AddFailedException;
+use FreeDSx\LdapCli\Exception\IncompleteSearchException;
 use FreeDSx\LdapCli\Exception\RuntimeException;
-use FreeDSx\LdapCli\Exception\SearchFailedException;
 use FreeDSx\LdapCli\User\UserAdder;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 use Throwable;
 
-use function array_map;
-use function array_values;
-use function count;
-
 final class UserAdderTest extends TestCase
 {
     private LdapClient&MockObject $client;
+
+    private EntryFinder&MockObject $finder;
 
     private UserAdder $subject;
 
     protected function setUp(): void
     {
         $this->client = $this->createMock(LdapClient::class);
-        $this->subject = new UserAdder(new EntryAdder());
+        $this->finder = $this->createMock(EntryFinder::class);
+        $this->subject = new UserAdder(
+            $this->finder,
+            new EntryAdder(),
+        );
     }
 
-    #[DataProvider('unsafeSearchProvider')]
-    public function test_it_should_not_add_a_username_that_may_be_taken(
-        SearchResponse $response,
-        string $message,
-    ): void {
-        $this->answer($response);
-        $this->expectExceptionObject(new RuntimeException($message));
-
-        $this->add();
-    }
-
-    /**
-     * @return iterable<string, array{SearchResponse, string}>
-     */
-    public static function unsafeSearchProvider(): iterable
+    public function test_it_should_not_add_a_username_that_is_taken_anywhere_below_the_base_dn(): void
     {
-        $url = new LdapUrl('main.example.com');
-
-        yield 'another entry holds it' => [
-            new SearchResponse(
-                new LdapResult(ResultCode::SUCCESS),
-                [
-                    new EntryResult(new LdapMessageResponse(
-                        1,
-                        new SearchResultEntry(new Entry('uid=amy,ou=sales,dc=example,dc=com')),
-                    )),
-                ],
-            ),
-            'The username amy is taken by uid=amy,ou=sales,dc=example,dc=com.',
-        ];
-        yield 'the search is referred' => [
-            new SearchResponse(new LdapResult(
-                ResultCode::REFERRAL,
-                '',
-                '',
-                $url,
-            )),
-            'The username amy cannot be checked, as the server refers the search to ldap://main.example.com/.',
-        ];
-        yield 'part of the search is referred' => [
-            new SearchResponse(
-                new LdapResult(ResultCode::SUCCESS),
-                referralResults: [
-                    new ReferralResult(new LdapMessageResponse(
-                        1,
-                        new SearchResultReference($url),
-                    )),
-                ],
-            ),
-            'The username amy cannot be checked, as the server refers the search to ldap://main.example.com/.',
-        ];
-    }
-
-    public function test_it_should_not_add_a_user_when_the_search_fails(): void
-    {
-        $this->answer(new ConnectionException());
-        $this->expectException(SearchFailedException::class);
-
-        $this->add();
-    }
-
-    public function test_it_should_name_a_base_dn_that_does_not_exist(): void
-    {
-        $this->answer(self::refusal(ResultCode::NO_SUCH_OBJECT));
+        $this->finder
+            ->method('find')
+            ->with(
+                $this->client,
+                'dc=example,dc=com',
+                'uid',
+                'amy',
+            )
+            ->willReturn(['uid=amy,ou=sales,dc=example,dc=com']);
+        $this->client
+            ->expects(self::never())
+            ->method('sendAndReceive');
         $this->expectExceptionObject(new RuntimeException(
-            'The base DN dc=example,dc=com does not exist. Check --base-dn or the profile.',
+            'The username amy is taken by uid=amy,ou=sales,dc=example,dc=com.',
         ));
 
         $this->add();
     }
 
+    /**
+     * @param list<string> $found
+     */
+    #[DataProvider('incompleteProvider')]
+    public function test_it_should_not_add_a_user_after_an_incomplete_search(
+        array $found,
+        string $message,
+    ): void {
+        $this->finder
+            ->method('find')
+            ->willThrowException(new IncompleteSearchException(
+                'The search is not complete.',
+                $found,
+            ));
+        $this->client
+            ->expects(self::never())
+            ->method('sendAndReceive');
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessage($message);
+
+        $this->add();
+    }
+
+    /**
+     * @return iterable<string, array{list<string>, string}>
+     */
+    public static function incompleteProvider(): iterable
+    {
+        yield 'that found the username' => [
+            ['uid=amy,ou=sales,dc=example,dc=com'],
+            'The username amy is taken by uid=amy,ou=sales,dc=example,dc=com.',
+        ];
+        yield 'that found nothing' => [
+            [],
+            'The search is not complete.',
+        ];
+    }
+
     public function test_it_should_say_what_to_do_when_the_location_does_not_exist(): void
     {
-        $this->answer(
-            self::nothingFound(),
-            self::refusal(ResultCode::NO_SUCH_OBJECT),
-        );
+        $this->refuse(self::refusal(ResultCode::NO_SUCH_OBJECT));
         $this->expectException(RuntimeException::class);
         $this->expectExceptionMessage('ou=staff,dc=example,dc=com does not exist. Add it with entry:add');
 
@@ -142,10 +122,7 @@ final class UserAdderTest extends TestCase
         Throwable $failure,
         bool $isRefused,
     ): void {
-        $this->answer(
-            self::nothingFound(),
-            $failure,
-        );
+        $this->refuse($failure);
 
         try {
             $this->add();
@@ -173,25 +150,14 @@ final class UserAdderTest extends TestCase
         ];
     }
 
-    private function answer(SearchResponse|Throwable ...$answers): void
+    private function refuse(Throwable $failure): void
     {
+        $this->finder
+            ->method('find')
+            ->willReturn([]);
         $this->client
-            ->expects(self::exactly(count($answers)))
             ->method('sendAndReceive')
-            ->willReturnOnConsecutiveCalls(...array_map(
-                fn(SearchResponse|Throwable $answer): mixed => $answer instanceof Throwable
-                    ? $this->throwException($answer)
-                    : new LdapMessageResponse(
-                        1,
-                        $answer,
-                    ),
-                array_values($answers),
-            ));
-    }
-
-    private static function nothingFound(): SearchResponse
-    {
-        return new SearchResponse(new LdapResult(ResultCode::SUCCESS));
+            ->willThrowException($failure);
     }
 
     private static function refusal(int $code): OperationException

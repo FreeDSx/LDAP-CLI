@@ -18,7 +18,7 @@ use FreeDSx\LdapCli\Command\EntryAddCommand;
 use FreeDSx\LdapCli\Command\Profile\ProfileListCommand;
 use FreeDSx\LdapCli\Command\Profile\ProfileRemoveCommand;
 use FreeDSx\LdapCli\Command\Profile\ProfileSetCommand;
-use FreeDSx\LdapCli\Command\UserAddCommand;
+use FreeDSx\LdapCli\Command\User\UserAddCommand;
 use FreeDSx\LdapCli\Connection\ClientFactory;
 use FreeDSx\LdapCli\Connection\Server\ServerConnector;
 use FreeDSx\LdapCli\Connection\Settings\BindPasswordReader;
@@ -30,6 +30,7 @@ use FreeDSx\LdapCli\Connection\Settings\Source\ProfileSource;
 use FreeDSx\LdapCli\Directory\LayoutOptions;
 use FreeDSx\LdapCli\Entry\AttributeArguments;
 use FreeDSx\LdapCli\Entry\EntryAdder;
+use FreeDSx\LdapCli\Entry\EntryFinder;
 use FreeDSx\LdapCli\Entry\LdifEntries;
 use FreeDSx\LdapCli\File\PathTrust;
 use FreeDSx\LdapCli\Output\FailureReporter;
@@ -112,7 +113,10 @@ class ApplicationFactory
             new LayoutOptions(),
             new AttributeArguments(),
             new NewPasswordReader($prompt),
-            new UserAdder(new EntryAdder()),
+            new UserAdder(
+                new EntryFinder(),
+                new EntryAdder(),
+            ),
         );
     }
 
