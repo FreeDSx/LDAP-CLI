@@ -15,12 +15,11 @@ namespace FreeDSx\LdapCli\Connection\Settings;
 
 use FreeDSx\LdapCli\Connection\Settings\Source\CredentialValues;
 use FreeDSx\LdapCli\Exception\InvalidInputException;
+use FreeDSx\LdapCli\File\FileReader;
 use FreeDSx\LdapCli\Password\PasswordPromptInterface;
 use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Output\OutputInterface;
 
-use function file_get_contents;
-use function is_dir;
 use function preg_replace;
 
 /**
@@ -60,17 +59,13 @@ readonly class BindPasswordReader
 
     private function fromFile(string $file): string
     {
-        $contents = is_dir($file)
-            ? false
-            : @file_get_contents($file);
-        if ($contents === false) {
-            throw new InvalidInputException('The password file cannot be read.');
-        }
-
         return (string) preg_replace(
             '/\r?\n\z/',
             '',
-            $contents,
+            FileReader::read(
+                $file,
+                'password file',
+            ),
         );
     }
 

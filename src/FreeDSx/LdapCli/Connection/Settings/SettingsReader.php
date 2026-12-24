@@ -19,12 +19,10 @@ use FreeDSx\LdapCli\Connection\Settings\Source\CredentialValues;
 use FreeDSx\LdapCli\Connection\Settings\Source\EnvironmentSource;
 use FreeDSx\LdapCli\Connection\Settings\Source\OptionSource;
 use FreeDSx\LdapCli\Exception\InvalidInputException;
+use FreeDSx\LdapCli\File\FileReader;
 use Symfony\Component\Console\Input\InputDefinition;
 use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Output\OutputInterface;
-
-use function is_dir;
-use function is_readable;
 
 /**
  * Turns the options and the environment into checked connection settings.
@@ -63,7 +61,12 @@ readonly class SettingsReader
             $errorOutput->writeln($resolved->note);
         }
 
-        $this->assertCaFileIsReadable($resolved->target->caFile);
+        if ($resolved->target->caFile !== null) {
+            FileReader::assertReadable(
+                $resolved->target->caFile,
+                'CA certificate file',
+            );
+        }
         $mayCarryPasswords = $resolved->target->isPrivate()
             || $options->allowCleartext;
         if ($resolved->credentials->bindDn !== null && !$mayCarryPasswords) {
@@ -100,15 +103,5 @@ readonly class SettingsReader
                 $errorOutput,
             ),
         );
-    }
-
-    private function assertCaFileIsReadable(?string $caFile): void
-    {
-        if ($caFile === null) {
-            return;
-        }
-        if (is_dir($caFile) || !is_readable($caFile)) {
-            throw new InvalidInputException('The CA certificate file cannot be read.');
-        }
     }
 }

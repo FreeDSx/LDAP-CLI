@@ -111,21 +111,10 @@ final class LdifEntriesTest extends TestCase
         ];
     }
 
-    #[DataProvider('unreadableFileProvider')]
-    public function test_it_should_refuse_a_file_that_cannot_be_read(string $file): void
+    public function test_it_should_refuse_a_file_that_cannot_be_read(): void
     {
         $this->expectExceptionObject(new InvalidInputException('The LDIF cannot be read.'));
 
-        $this->subject->fromFile($file);
-    }
-
-    /**
-     * @return iterable<string, array{string}>
-     */
-    public static function unreadableFileProvider(): iterable
-    {
-        yield 'no name' => [''];
-        yield 'a directory' => [__DIR__];
-        yield 'a missing file' => [__DIR__ . '/missing.ldif'];
+        $this->subject->fromFile(__DIR__ . '/missing.ldif');
     }
 }

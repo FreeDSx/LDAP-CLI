@@ -18,9 +18,8 @@ use FreeDSx\Ldap\Ldif\LdifChangeRecord;
 use FreeDSx\Ldap\Ldif\LdifChanges;
 use FreeDSx\Ldap\Operation\Request\AddRequest;
 use FreeDSx\LdapCli\Exception\InvalidInputException;
+use FreeDSx\LdapCli\File\FileReader;
 
-use function file_get_contents;
-use function is_dir;
 use function sprintf;
 use function str_starts_with;
 use function strlen;
@@ -49,14 +48,10 @@ class LdifEntries
      */
     public function fromFile(string $file): array
     {
-        $ldif = $file === '' || is_dir($file)
-            ? false
-            : @file_get_contents($file);
-        if ($ldif === false) {
-            throw new InvalidInputException('The LDIF cannot be read.');
-        }
-
-        return $this->fromString($ldif);
+        return $this->fromString(FileReader::read(
+            $file,
+            'LDIF',
+        ));
     }
 
     /**
