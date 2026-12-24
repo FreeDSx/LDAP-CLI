@@ -92,6 +92,30 @@ needed when there is no terminal.
 A username that is already used below the base DN is refused, as the server cannot tell two users apart by it when they
 log in. Only entries you can read are checked.
 
+## user:password
+
+Set the password of a user. You are asked for it twice, with the DN of the user shown:
+
+```bash
+bin/freedsx-ldap user:password amy
+```
+
+Give the user as a username, as an attribute and value, or as a full DN:
+
+```bash
+bin/freedsx-ldap user:password mail=amy@example.com
+bin/freedsx-ldap user:password uid=amy,ou=staff,dc=example,dc=com
+```
+
+A username or an attribute is searched for below `--base-dn`, or the base DN in a profile. If more than one entry has it,
+the first few are listed and nothing is changed. Only entries you can read are found. A full DN is used as it is, without
+a search.
+
+Use `--generate` to have the server choose the password. It is printed once, even with `-q`. Use `--new-password-file` to
+read the password from a file.
+
+You are told if the user has to change the password at the next login, or cannot log in because the account is disabled.
+
 ## profile:set, profile:list and profile:remove
 
 Save the connection settings for a server under a name:

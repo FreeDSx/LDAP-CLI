@@ -118,29 +118,43 @@ class UserAddCommand extends ServerCommand
         InputInterface $input,
         OutputInterface $output,
     ): int {
+        $hasPassword = $input->getOption(self::NO_PASSWORD) !== true;
         $password = $this->passwordFromFile($input);
+        if ($hasPassword && $password === null) {
+            $this->passwords->assertCanAsk(
+                '--new-password-file or --no-password',
+                $input,
+            );
+        }
         $user = $this->user($input);
         $entry = $this->arguments->toEntry(
             $user->rdn(),
             $user->toArguments(),
         );
 
-        $settings = $this->readSettings(
+        $connection = $this->resolveConnection(
             $input,
             $output,
         );
         $layout = $this->layout->read(
             $input,
-            $settings->layout,
+            $connection->layout,
         );
         $entry = $entry->under($layout->usersDn());
-        if ($input->getOption(self::NO_PASSWORD) !== true) {
-            $this->assertMayCarryPasswords($settings);
+        if ($hasPassword) {
+            $this->assertMayCarryPasswords($connection);
+        }
+
+        $settings = $this->readBindPassword(
+            $connection,
+            $input,
+            $output,
+        );
+        if ($hasPassword) {
             $entry->entry->add(
                 'userPassword',
                 $password ?? $this->passwords->ask(
                     $entry->dn(),
-                    '--new-password-file or --no-password',
                     $input,
                     ErrorOutput::of($output),
                 ),

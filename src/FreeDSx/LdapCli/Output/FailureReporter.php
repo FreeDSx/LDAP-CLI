@@ -19,13 +19,18 @@ use FreeDSx\Ldap\Exception\BindException;
 use FreeDSx\Ldap\Exception\OperationException;
 use FreeDSx\Ldap\Exception\ReferralException;
 use FreeDSx\Ldap\Operation\ResultCode;
+use FreeDSx\LdapCli\Entry\EntryFinder;
 use FreeDSx\LdapCli\Exception\AddFailedException;
+use FreeDSx\LdapCli\Exception\AmbiguousUserException;
 use FreeDSx\LdapCli\Exception\CliExceptionInterface;
 use FreeDSx\LdapCli\Exception\ConnectFailedException;
+use FreeDSx\LdapCli\Exception\PasswordChangeFailedException;
 use FreeDSx\LdapCli\Exception\SearchFailedException;
 use Symfony\Component\Console\Output\OutputInterface;
 use Throwable;
 
+use function array_map;
+use function array_slice;
 use function implode;
 use function rtrim;
 use function sprintf;
@@ -40,6 +45,9 @@ use function str_ends_with;
  */
 class FailureReporter
 {
+    // One less than a search returns, which is what shows that there are more.
+    private const MAX_MATCHES = EntryFinder::LIMIT - 1;
+
     private const POLICY_REASONS = [
         PwdPolicyError::PASSWORD_TOO_SHORT => 'The password is too short.',
         PwdPolicyError::PASSWORD_TOO_YOUNG => 'The password was changed too recently.',
@@ -53,9 +61,11 @@ class FailureReporter
         $lines = match (true) {
             $failure instanceof ConnectFailedException => $this->connectFailure($failure),
             $failure instanceof AddFailedException => $this->addFailure($failure),
+            $failure instanceof PasswordChangeFailedException => $this->passwordChangeFailure($failure),
             $failure instanceof SearchFailedException => [
                 "Searching $failure->baseDn failed: {$this->reason($failure->reason)}",
             ],
+            $failure instanceof AmbiguousUserException => $this->ambiguousUser($failure),
             default => [$failure->getMessage()],
         };
 
@@ -129,6 +139,44 @@ class FailureReporter
                 'Entries added before it: %d. The rest of the LDIF was not sent.',
                 $failure->added,
             ),
+        ];
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function passwordChangeFailure(PasswordChangeFailedException $failure): array
+    {
+        return [
+            sprintf(
+                $failure->isRefused()
+                    ? 'The password of %s was not changed: %s'
+                    : 'The password of %s may or may not have been changed: %s',
+                $failure->dn,
+                $this->reason($failure->reason),
+            ),
+        ];
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function ambiguousUser(AmbiguousUserException $failure): array
+    {
+        $shown = array_slice(
+            $failure->dns,
+            0,
+            self::MAX_MATCHES,
+        );
+
+        return [
+            "More than one entry has $failure->searched:",
+            ...array_map(
+                static fn(string $dn): string => "  $dn",
+                $shown,
+            ),
+            ...($shown === $failure->dns ? [] : ['  and more']),
+            'Give the full DN of the one you want.',
         ];
     }
 

@@ -23,6 +23,8 @@ use FreeDSx\LdapCli\Exception\AddFailedException;
 use FreeDSx\LdapCli\Exception\CliExceptionInterface;
 use FreeDSx\LdapCli\Exception\ConnectFailedException;
 use FreeDSx\LdapCli\Exception\InvalidInputException;
+use FreeDSx\LdapCli\Exception\PasswordChangeFailedException;
+use FreeDSx\LdapCli\Exception\UnfinishedChangeException;
 use FreeDSx\LdapCli\Output\FailureReporter;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -146,6 +148,24 @@ final class CliApplicationTest extends TestCase
                 1,
                 new OperationException(),
             ),
+            CliApplication::INCOMPLETE,
+        ];
+        yield 'a password refused' => [
+            new PasswordChangeFailedException(
+                'cn=amy,dc=example,dc=com',
+                new OperationException(),
+            ),
+            Command::FAILURE,
+        ];
+        yield 'no answer for a password' => [
+            new PasswordChangeFailedException(
+                'cn=amy,dc=example,dc=com',
+                new ConnectionException(),
+            ),
+            CliApplication::INCOMPLETE,
+        ];
+        yield 'a change that leaves something to do' => [
+            new UnfinishedChangeException(),
             CliApplication::INCOMPLETE,
         ];
         yield 'no answer for the first entry' => [

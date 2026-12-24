@@ -75,6 +75,26 @@ final class LayoutOptionsTest extends TestCase
         ];
     }
 
+    public function test_it_should_leave_out_a_saved_users_path_when_only_the_base_dn_is_an_option(): void
+    {
+        $this->definition = new InputDefinition();
+        $this->subject->defineBaseDn($this->definition);
+
+        $layout = $this->read(
+            ['--base-dn' => 'ou=staff'],
+            new DirectoryLayout(
+                'dc=example,dc=com',
+                'ou=sales,ou=staff',
+            ),
+        );
+
+        self::assertSame(
+            'ou=staff',
+            $layout->baseDn,
+        );
+        self::assertNull($layout->usersPath);
+    }
+
     public function test_it_should_not_choose_a_location_for_users(): void
     {
         $layout = $this->read(

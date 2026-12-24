@@ -15,9 +15,10 @@ namespace FreeDSx\LdapCli\Connection\Settings;
 
 use FreeDSx\LdapCli\Connection\Server\ServerTarget;
 use FreeDSx\LdapCli\Connection\Settings\Source\CredentialValues;
+use FreeDSx\LdapCli\Directory\DirectoryLayout;
 
 /**
- * The settings chosen from every source, and what to tell the user about any left out.
+ * The settings chosen from every source, before a password is asked for, and what to tell the user about any left out.
  *
  * @internal
  *
@@ -28,6 +29,8 @@ readonly class ResolvedConnection
     public function __construct(
         public ServerTarget $target,
         public CredentialValues $credentials,
+        public bool $mayCarryPasswords,
+        public DirectoryLayout $layout,
         public ?string $note = null,
     ) {}
 }

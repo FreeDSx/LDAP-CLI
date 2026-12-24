@@ -87,14 +87,13 @@ final class NewPasswordReaderTest extends TestCase
         $this->prompt
             ->method('isAvailable')
             ->willReturn(false);
-        $this->prompt
-            ->expects(self::never())
-            ->method('ask');
-
         $this->expectException(InvalidInputException::class);
         $this->expectExceptionMessage('Use --ldif.');
 
-        $this->read();
+        $this->subject->assertCanAsk(
+            '--ldif',
+            new ArrayInput([]),
+        );
     }
 
     public function test_it_should_refuse_an_empty_password_file(): void
@@ -109,9 +108,6 @@ final class NewPasswordReaderTest extends TestCase
         string $repeated,
     ): void {
         $this->prompt
-            ->method('isAvailable')
-            ->willReturn(true);
-        $this->prompt
             ->method('ask')
             ->willReturnCallback(static fn(string $question): string => match ($question) {
                 'New password for ' . self::DN => $password,
@@ -124,7 +120,6 @@ final class NewPasswordReaderTest extends TestCase
     {
         return $this->subject->ask(
             self::DN,
-            '--ldif',
             new ArrayInput([]),
             new NullOutput(),
         );

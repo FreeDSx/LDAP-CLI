@@ -19,6 +19,7 @@ use FreeDSx\LdapCli\Command\Profile\ProfileListCommand;
 use FreeDSx\LdapCli\Command\Profile\ProfileRemoveCommand;
 use FreeDSx\LdapCli\Command\Profile\ProfileSetCommand;
 use FreeDSx\LdapCli\Command\User\UserAddCommand;
+use FreeDSx\LdapCli\Command\User\UserPasswordCommand;
 use FreeDSx\LdapCli\Connection\ClientFactory;
 use FreeDSx\LdapCli\Connection\Server\ServerConnector;
 use FreeDSx\LdapCli\Connection\Settings\BindPasswordReader;
@@ -36,12 +37,14 @@ use FreeDSx\LdapCli\File\PathTrust;
 use FreeDSx\LdapCli\Output\FailureReporter;
 use FreeDSx\LdapCli\Password\ConsolePasswordPrompt;
 use FreeDSx\LdapCli\Password\NewPasswordReader;
+use FreeDSx\LdapCli\Password\PasswordChanger;
 use FreeDSx\LdapCli\Password\PasswordPromptInterface;
 use FreeDSx\LdapCli\Profile\ProfileFile;
 use FreeDSx\LdapCli\Profile\ProfileFormat;
 use FreeDSx\LdapCli\Profile\ProfilePath;
 use FreeDSx\LdapCli\Profile\ProfileStore;
 use FreeDSx\LdapCli\User\UserAdder;
+use FreeDSx\LdapCli\User\UserReader;
 use Symfony\Component\Console\Application;
 use Symfony\Component\Console\CommandLoader\FactoryCommandLoader;
 use Symfony\Component\Console\Helper\QuestionHelper;
@@ -84,6 +87,7 @@ class ApplicationFactory
                 new PathTrust(),
             ),
             UserAddCommand::NAME => $this->makeUserAddCommand(...),
+            UserPasswordCommand::NAME => $this->makeUserPasswordCommand(...),
         ]));
 
         return $application;
@@ -117,6 +121,20 @@ class ApplicationFactory
                 new EntryFinder(),
                 new EntryAdder(),
             ),
+        );
+    }
+
+    private function makeUserPasswordCommand(): UserPasswordCommand
+    {
+        $prompt = new ConsolePasswordPrompt(new QuestionHelper());
+
+        return new UserPasswordCommand(
+            $this->makeSettingsReader($prompt),
+            new ServerConnector(new ClientFactory()),
+            new LayoutOptions(),
+            new UserReader(new EntryFinder()),
+            new NewPasswordReader($prompt),
+            new PasswordChanger(),
         );
     }
 

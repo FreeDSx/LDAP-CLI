@@ -45,22 +45,33 @@ readonly class NewPasswordReader
     }
 
     /**
-     * Asks twice, or says what to use instead when no one can answer.
+     * Says what to use instead when no one can answer.
+     *
+     * @throws InvalidInputException
+     */
+    public function assertCanAsk(
+        string $instead,
+        InputInterface $input,
+    ): void {
+        if ($this->prompt->isAvailable($input)) {
+            return;
+        }
+
+        throw new InvalidInputException(
+            "The new password can only be asked for on a terminal, without -q or -n. Use $instead.",
+        );
+    }
+
+    /**
+     * Asks twice, on a terminal.
      *
      * @throws InvalidInputException
      */
     public function ask(
         string $dn,
-        string $instead,
         InputInterface $input,
         OutputInterface $output,
     ): string {
-        if (!$this->prompt->isAvailable($input)) {
-            throw new InvalidInputException(
-                "The new password can only be asked for on a terminal, without -q or -n. Use $instead.",
-            );
-        }
-
         $password = $this->prompt->ask(
             "New password for $dn",
             $input,

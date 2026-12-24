@@ -16,6 +16,7 @@ namespace FreeDSx\LdapCli\Command;
 use FreeDSx\Ldap\LdapClient;
 use FreeDSx\LdapCli\Connection\ConnectionSettings;
 use FreeDSx\LdapCli\Connection\Server\ServerConnector;
+use FreeDSx\LdapCli\Connection\Settings\ResolvedConnection;
 use FreeDSx\LdapCli\Connection\Settings\SettingsReader;
 use FreeDSx\LdapCli\Exception\ConnectFailedException;
 use FreeDSx\LdapCli\Exception\InvalidInputException;
@@ -48,11 +49,11 @@ abstract class ServerCommand extends Command
     /**
      * @throws InvalidInputException
      */
-    protected function readSettings(
+    protected function resolveConnection(
         InputInterface $input,
         OutputInterface $output,
-    ): ConnectionSettings {
-        return $this->settings->read(
+    ): ResolvedConnection {
+        return $this->settings->resolve(
             $input,
             ErrorOutput::of($output),
         );
@@ -61,14 +62,29 @@ abstract class ServerCommand extends Command
     /**
      * @throws InvalidInputException
      */
-    protected function assertMayCarryPasswords(ConnectionSettings $settings): void
+    protected function readBindPassword(
+        ResolvedConnection $connection,
+        InputInterface $input,
+        OutputInterface $output,
+    ): ConnectionSettings {
+        return $this->settings->readPassword(
+            $connection,
+            $input,
+            ErrorOutput::of($output),
+        );
+    }
+
+    /**
+     * @throws InvalidInputException
+     */
+    protected function assertMayCarryPasswords(ResolvedConnection $connection): void
     {
-        if ($settings->mayCarryPasswords) {
+        if ($connection->mayCarryPasswords) {
             return;
         }
 
         throw new InvalidInputException(
-            'The password of the new entry would be sent unencrypted. '
+            'The new password would be sent unencrypted. '
             . 'Use ldaps://, --starttls or, to send it anyway, --allow-cleartext.',
         );
     }

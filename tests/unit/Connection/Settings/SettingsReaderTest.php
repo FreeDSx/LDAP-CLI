@@ -18,6 +18,7 @@ use FreeDSx\LdapCli\Connection\Server\ServerTarget;
 use FreeDSx\LdapCli\Connection\Server\ServerUri;
 use FreeDSx\LdapCli\Connection\Settings\BindPasswordReader;
 use FreeDSx\LdapCli\Connection\Settings\ConnectionResolver;
+use FreeDSx\LdapCli\Connection\Settings\ResolvedConnection;
 use FreeDSx\LdapCli\Connection\Settings\SettingsReader;
 use FreeDSx\LdapCli\Connection\Settings\Source\EnvironmentSource;
 use FreeDSx\LdapCli\Connection\Settings\Source\OptionSource;
@@ -105,7 +106,6 @@ final class SettingsReaderTest extends TestCase
             'secret',
             $settings->credentials->password,
         );
-        self::assertTrue($settings->mayCarryPasswords);
     }
 
     /**
@@ -121,10 +121,29 @@ final class SettingsReaderTest extends TestCase
 
     public function test_it_should_read_an_anonymous_connection(): void
     {
-        $settings = $this->read(['--uri' => self::URI]);
+        self::assertNull($this->read(['--uri' => self::URI])->credentials);
+    }
 
-        self::assertNull($settings->credentials);
-        self::assertFalse($settings->mayCarryPasswords);
+    public function test_it_should_not_let_a_password_be_sent_unencrypted_by_default(): void
+    {
+        self::assertFalse($this->resolve(['--uri' => self::URI])->mayCarryPasswords);
+    }
+
+    /**
+     * @param array<string, string|true> $options
+     */
+    #[DataProvider('protectedConnectionProvider')]
+    public function test_it_should_let_a_password_be_sent_when_the_connection_may_carry_it(array $options): void
+    {
+        self::assertTrue($this->resolve($options + ['--uri' => self::URI])->mayCarryPasswords);
+    }
+
+    public function test_it_should_read_the_layout_of_a_profile(): void
+    {
+        self::assertSame(
+            self::BASE_DN,
+            $this->resolve(['--profile' => 'staging'])->layout->baseDn,
+        );
     }
 
     public function test_it_should_read_a_profile_and_show_it_only_when_verbose(): void
@@ -141,10 +160,6 @@ final class SettingsReaderTest extends TestCase
         self::assertSame(
             self::DN,
             $settings->credentials?->dn,
-        );
-        self::assertSame(
-            self::BASE_DN,
-            $settings->layout->baseDn,
         );
         self::assertSame(
             '',
@@ -242,7 +257,19 @@ final class SettingsReaderTest extends TestCase
      */
     private function read(array $options): ConnectionSettings
     {
-        return $this->subject->read(
+        return $this->subject->readPassword(
+            $this->resolve($options),
+            new ArrayInput([]),
+            $this->output,
+        );
+    }
+
+    /**
+     * @param array<string, string|true> $options
+     */
+    private function resolve(array $options): ResolvedConnection
+    {
+        return $this->subject->resolve(
             new ArrayInput(
                 $options,
                 $this->definition,

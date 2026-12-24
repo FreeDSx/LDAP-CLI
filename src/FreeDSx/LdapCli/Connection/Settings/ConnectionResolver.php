@@ -80,6 +80,8 @@ class ConnectionResolver
         return new ResolvedConnection(
             $target,
             $credentials,
+            $target->isPrivate() || $options->allowCleartext,
+            $profile->layout,
             $isOtherServer
                 ? $this->otherServerNote($environment->credentials)
                 : $this->unusedNote(

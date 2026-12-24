@@ -13,9 +13,10 @@ declare(strict_types=1);
 
 namespace FreeDSx\LdapCli;
 
-use FreeDSx\LdapCli\Exception\AddFailedException;
+use FreeDSx\LdapCli\Exception\ChangeFailedException;
 use FreeDSx\LdapCli\Exception\CliExceptionInterface;
 use FreeDSx\LdapCli\Exception\InvalidInputException;
+use FreeDSx\LdapCli\Exception\UnfinishedChangeException;
 use FreeDSx\LdapCli\Output\ErrorOutput;
 use FreeDSx\LdapCli\Output\FailureReporter;
 use Symfony\Component\Console\Application;
@@ -106,7 +107,8 @@ class CliApplication extends Application
         return match (true) {
             $failure instanceof ExceptionInterface,
             $failure instanceof InvalidInputException => Command::INVALID,
-            $failure instanceof AddFailedException && !$failure->isUnchanged() => self::INCOMPLETE,
+            $failure instanceof UnfinishedChangeException,
+            $failure instanceof ChangeFailedException && !$failure->isUnchanged() => self::INCOMPLETE,
             default => Command::FAILURE,
         };
     }

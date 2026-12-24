@@ -13,8 +13,6 @@ declare(strict_types=1);
 
 namespace FreeDSx\LdapCli\Exception;
 
-use FreeDSx\Ldap\Exception\OperationException;
-use FreeDSx\Ldap\Exception\ReferralException;
 use FreeDSx\LdapCli\Entry\NewEntry;
 use Throwable;
 
@@ -25,31 +23,22 @@ use Throwable;
  *
  * @author Chad Sikorra <Chad.Sikorra@gmail.com>
  */
-class AddFailedException extends RuntimeException
+class AddFailedException extends ChangeFailedException
 {
     public function __construct(
         public readonly NewEntry $entry,
         public readonly int $added,
-        public readonly Throwable $reason,
+        Throwable $reason,
     ) {
         parent::__construct(
             'The entry was not added.',
-            previous: $reason,
+            $reason,
         );
-    }
-
-    /**
-     * Whether the server answered, as opposed to the outcome being unknown.
-     */
-    public function isRefused(): bool
-    {
-        return $this->reason instanceof OperationException
-            || $this->reason instanceof ReferralException;
     }
 
     public function isUnchanged(): bool
     {
         return $this->added === 0
-            && $this->isRefused();
+            && parent::isUnchanged();
     }
 }

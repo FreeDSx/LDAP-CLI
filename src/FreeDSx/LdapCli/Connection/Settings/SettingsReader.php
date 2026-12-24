@@ -53,12 +53,14 @@ readonly class SettingsReader
     }
 
     /**
+     * Checks everything that can be checked before a password is asked for.
+     *
      * @throws InvalidInputException
      */
-    public function read(
+    public function resolve(
         InputInterface $input,
         OutputInterface $errorOutput,
-    ): ConnectionSettings {
+    ): ResolvedConnection {
         $options = $this->options->read($input);
         $environment = $this->environment->read();
         $profile = $this->profiles->read(
@@ -88,23 +90,32 @@ readonly class SettingsReader
             $options,
             $profile->profile,
         );
-        $mayCarryPasswords = $resolved->target->isPrivate()
-            || $options->allowCleartext;
-        if ($resolved->credentials->bindDn !== null && !$mayCarryPasswords) {
+        if ($resolved->credentials->bindDn !== null && !$resolved->mayCarryPasswords) {
             throw new InvalidInputException(
                 'The password would be sent unencrypted. Use ldaps://, --starttls or, to send it anyway, --allow-cleartext.',
             );
         }
 
+        return $resolved;
+    }
+
+    /**
+     * Asks for the password to bind with when it is not saved or given.
+     *
+     * @throws InvalidInputException
+     */
+    public function readPassword(
+        ResolvedConnection $connection,
+        InputInterface $input,
+        OutputInterface $errorOutput,
+    ): ConnectionSettings {
         return new ConnectionSettings(
-            $resolved->target,
+            $connection->target,
             $this->bindCredentials(
-                $resolved->credentials,
+                $connection->credentials,
                 $input,
                 $errorOutput,
             ),
-            $mayCarryPasswords,
-            $profile->layout,
         );
     }
 

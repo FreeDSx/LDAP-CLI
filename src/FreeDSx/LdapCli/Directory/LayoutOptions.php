@@ -33,22 +33,25 @@ class LayoutOptions
 
     public function define(InputDefinition $definition): void
     {
-        $definition->addOptions([
-            new InputOption(
-                self::BASE_DN,
-                mode: InputOption::VALUE_REQUIRED,
-                description: 'DN that all of your entries are under',
-            ),
-            new InputOption(
-                self::USERS_PATH,
-                mode: InputOption::VALUE_REQUIRED,
-                description: 'Where users are, relative to the base DN, such as ou=staff',
-            ),
-        ]);
+        $this->defineBaseDn($definition);
+        $definition->addOption(new InputOption(
+            self::USERS_PATH,
+            mode: InputOption::VALUE_REQUIRED,
+            description: 'Where users are, relative to the base DN, such as ou=staff',
+        ));
+    }
+
+    public function defineBaseDn(InputDefinition $definition): void
+    {
+        $definition->addOption(new InputOption(
+            self::BASE_DN,
+            mode: InputOption::VALUE_REQUIRED,
+            description: 'DN that all of your entries are under',
+        ));
     }
 
     /**
-     * Fills in what was not typed from what was saved.
+     * Fills in what was not typed from what was saved, for the options that were defined.
      *
      * @throws InvalidInputException
      */
@@ -58,11 +61,15 @@ class LayoutOptions
     ): DirectoryLayout {
         /** @var string|null $baseDn */
         $baseDn = $input->getOption(self::BASE_DN);
+        $baseDn ??= $saved->baseDn;
+        if (!$input->hasOption(self::USERS_PATH)) {
+            return new DirectoryLayout($baseDn);
+        }
         /** @var string|null $usersPath */
         $usersPath = $input->getOption(self::USERS_PATH);
 
         return new DirectoryLayout(
-            $baseDn ?? $saved->baseDn,
+            $baseDn,
             $usersPath ?? $saved->usersPath,
         );
     }

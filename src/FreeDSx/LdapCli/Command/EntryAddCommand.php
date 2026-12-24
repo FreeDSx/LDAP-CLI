@@ -99,15 +99,20 @@ class EntryAddCommand extends ServerCommand
         OutputInterface $output,
     ): int {
         $entries = $this->entries($input);
-        $settings = $this->readSettings(
+        $connection = $this->resolveConnection(
             $input,
             $output,
         );
         foreach ($entries as $entry) {
             if ($entry->hasPassword()) {
-                $this->assertMayCarryPasswords($settings);
+                $this->assertMayCarryPasswords($connection);
             }
         }
+        $settings = $this->readBindPassword(
+            $connection,
+            $input,
+            $output,
+        );
         $this->askForMissingPasswords(
             $entries,
             $input,
@@ -170,9 +175,12 @@ class EntryAddCommand extends ServerCommand
     ): void {
         foreach ($entries as $entry) {
             foreach ($entry->missingPasswords() as $attribute) {
+                $this->passwords->assertCanAsk(
+                    '--ldif',
+                    $input,
+                );
                 $attribute->add($this->passwords->ask(
                     $entry->dn(),
-                    '--ldif',
                     $input,
                     ErrorOutput::of($output),
                 ));

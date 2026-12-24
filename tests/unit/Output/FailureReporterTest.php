@@ -25,9 +25,11 @@ use FreeDSx\Ldap\LdapUrl;
 use FreeDSx\LdapCli\Connection\Server\ServerUri;
 use FreeDSx\LdapCli\Entry\NewEntry;
 use FreeDSx\LdapCli\Exception\AddFailedException;
+use FreeDSx\LdapCli\Exception\AmbiguousUserException;
 use FreeDSx\LdapCli\Exception\CliExceptionInterface;
 use FreeDSx\LdapCli\Exception\ConnectFailedException;
 use FreeDSx\LdapCli\Exception\InvalidInputException;
+use FreeDSx\LdapCli\Exception\PasswordChangeFailedException;
 use FreeDSx\LdapCli\Exception\SearchFailedException;
 use FreeDSx\LdapCli\Output\FailureReporter;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -171,6 +173,61 @@ final class FailureReporterTest extends TestCase
                 self::policyRefusal(PwdPolicyError::INSUFFICIENT_PASSWORD_QUALITY),
             ),
             ['cn=amy,dc=example,dc=com was not added: constraintViolation (19): Refused.'],
+        ];
+        yield 'a refused password change' => [
+            new PasswordChangeFailedException(
+                'cn=amy,dc=example,dc=com',
+                self::policyRefusal(PwdPolicyError::PASSWORD_IN_HISTORY),
+            ),
+            [
+                'The password of cn=amy,dc=example,dc=com was not changed: '
+                . 'constraintViolation (19): The password was used before.',
+            ],
+        ];
+        yield 'a connection lost during a password change' => [
+            new PasswordChangeFailedException(
+                'cn=amy,dc=example,dc=com',
+                new ConnectionException('The connection was lost.'),
+            ),
+            ['The password of cn=amy,dc=example,dc=com may or may not have been changed: The connection was lost.'],
+        ];
+        yield 'two users' => [
+            new AmbiguousUserException(
+                'cn=Amy',
+                [
+                    'uid=a,dc=example,dc=com',
+                    "uid=b\n,dc=example,dc=com",
+                ],
+            ),
+            [
+                'More than one entry has cn=Amy:',
+                '  uid=a,dc=example,dc=com',
+                '  uid=b\0A,dc=example,dc=com',
+                'Give the full DN of the one you want.',
+            ],
+        ];
+        yield 'more users than are listed' => [
+            new AmbiguousUserException(
+                'cn=Amy',
+                [
+                    'uid=a',
+                    'uid=b',
+                    'uid=c',
+                    'uid=d',
+                    'uid=e',
+                    'uid=f',
+                ],
+            ),
+            [
+                'More than one entry has cn=Amy:',
+                '  uid=a',
+                '  uid=b',
+                '  uid=c',
+                '  uid=d',
+                '  uid=e',
+                '  and more',
+                'Give the full DN of the one you want.',
+            ],
         ];
         yield 'a refused search' => [
             new SearchFailedException(

@@ -125,16 +125,23 @@ final class UserAddCommandTest extends TestCase
      */
     public static function refusedOptionsProvider(): iterable
     {
-        yield 'no location' => [
-            ['--no-password' => true],
+        yield 'no location, before the password to bind with' => [
+            [
+                '--no-password' => true,
+                '--allow-cleartext' => true,
+                '--bind-dn' => 'cn=manager,cn=config',
+            ],
             'There is no location for users.',
         ];
         yield 'a password over an unencrypted connection' => [
-            self::LOCATION,
+            self::LOCATION + ['--new-password-file' => __FILE__],
             'sent unencrypted',
         ];
-        yield 'no terminal to ask on' => [
-            self::LOCATION + ['--allow-cleartext' => true],
+        yield 'no terminal to ask on, before the password to bind with' => [
+            self::LOCATION + [
+                '--allow-cleartext' => true,
+                '--bind-dn' => 'cn=manager,cn=config',
+            ],
             'Use --new-password-file or --no-password.',
         ];
         yield 'a missing password file, before the password to bind with' => [
@@ -149,6 +156,7 @@ final class UserAddCommandTest extends TestCase
             self::LOCATION + [
                 '--allow-cleartext' => true,
                 '--bind-dn' => 'cn=manager,cn=config',
+                '--no-password' => true,
                 'attributes' => ['title'],
             ],
             'Write each attribute as name=value.',
