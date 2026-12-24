@@ -13,6 +13,7 @@ declare(strict_types=1);
 
 namespace FreeDSx\LdapCli;
 
+use FreeDSx\LdapCli\Exception\AddFailedException;
 use FreeDSx\LdapCli\Exception\CliExceptionInterface;
 use FreeDSx\LdapCli\Exception\InvalidInputException;
 use FreeDSx\LdapCli\Output\FailureReporter;
@@ -33,6 +34,11 @@ use Throwable;
  */
 class CliApplication extends Application
 {
+    /**
+     * Failed after a change was made, or without knowing whether it was.
+     */
+    public const INCOMPLETE = 3;
+
     public function __construct(
         private readonly FailureReporter $failures,
         string $name = 'UNKNOWN',
@@ -102,6 +108,7 @@ class CliApplication extends Application
         return match (true) {
             $failure instanceof ExceptionInterface,
             $failure instanceof InvalidInputException => Command::INVALID,
+            $failure instanceof AddFailedException && !$failure->isUnchanged() => self::INCOMPLETE,
             default => Command::FAILURE,
         };
     }

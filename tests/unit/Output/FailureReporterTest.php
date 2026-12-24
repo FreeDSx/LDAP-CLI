@@ -13,9 +13,15 @@ declare(strict_types=1);
 
 namespace Tests\Unit\FreeDSx\LdapCli\Output;
 
+use FreeDSx\Ldap\Entry\Entry;
 use FreeDSx\Ldap\Exception\BindException;
 use FreeDSx\Ldap\Exception\ConnectionException;
+use FreeDSx\Ldap\Exception\OperationException;
+use FreeDSx\Ldap\Exception\ReferralException;
+use FreeDSx\Ldap\LdapUrl;
 use FreeDSx\LdapCli\Connection\Server\ServerUri;
+use FreeDSx\LdapCli\Entry\NewEntry;
+use FreeDSx\LdapCli\Exception\AddFailedException;
 use FreeDSx\LdapCli\Exception\CliExceptionInterface;
 use FreeDSx\LdapCli\Exception\ConnectFailedException;
 use FreeDSx\LdapCli\Exception\InvalidInputException;
@@ -72,6 +78,7 @@ final class FailureReporterTest extends TestCase
     public static function failureProvider(): iterable
     {
         $ldaps = ServerUri::parse('ldaps://ldap.example.com');
+        $entry = new Entry('cn=amy,dc=example,dc=com');
 
         yield 'invalid input' => [
             new InvalidInputException('Not <info>valid</info>.'),
@@ -121,6 +128,42 @@ final class FailureReporterTest extends TestCase
             [
                 'ldaps://ldap.example.com refused the bind: inappropriateAuthentication (48)',
                 'No DN to bind as was given. Use --bind-dn.',
+            ],
+        ];
+        yield 'a refusal that holds a line break' => [
+            new AddFailedException(
+                new NewEntry($entry),
+                0,
+                OperationException::relayed(
+                    "No.\nAdded cn=amy",
+                    50,
+                ),
+            ),
+            ['cn=amy,dc=example,dc=com was not added: insufficientAccessRights (50): No.\0AAdded cn=amy'],
+        ];
+        yield 'a referral' => [
+            new AddFailedException(
+                new NewEntry($entry),
+                0,
+                new ReferralException(
+                    '',
+                    new LdapUrl('main.example.com'),
+                ),
+            ),
+            ['cn=amy,dc=example,dc=com was not added: the server refers the request to ldap://main.example.com/'],
+        ];
+        yield 'a connection lost partway through LDIF' => [
+            new AddFailedException(
+                new NewEntry(
+                    $entry,
+                    line: 12,
+                ),
+                3,
+                new ConnectionException('The connection was lost.'),
+            ),
+            [
+                'cn=amy,dc=example,dc=com may or may not have been added (LDIF line 12): The connection was lost.',
+                'Entries added before it: 3. The rest of the LDIF was not sent.',
             ],
         ];
     }

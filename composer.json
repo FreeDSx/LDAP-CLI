@@ -43,6 +43,7 @@
   "autoload-dev": {
     "psr-4": {
       "Tests\\Integration\\FreeDSx\\LdapCli\\": "tests/integration",
+      "Tests\\Support\\FreeDSx\\LdapCli\\": "tests/support",
       "Tests\\Unit\\FreeDSx\\LdapCli\\": "tests/unit"
     }
   },

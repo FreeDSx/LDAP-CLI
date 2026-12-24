@@ -7,3 +7,70 @@ CLI admin tools for a [FreeDSx LDAP](https://github.com/FreeDSx/LDAP) server.
 # Requirements
 
 PHP 8.2+ is required.
+
+# Installation
+
+```bash
+git clone https://github.com/FreeDSx/LDAP-CLI.git
+cd LDAP-CLI
+composer install --no-dev
+bin/freedsx-ldap list
+```
+
+# Connecting
+
+Every command that talks to a server takes these options:
+
+| Option | Environment variable | Description |
+|---|---|---|
+| `--uri` | `FREEDSX_LDAP_URI` | `ldap://host`, `ldaps://host` or `ldapi://%2Fpath%2Fto%2Fsocket` |
+| `--bind-dn` | `FREEDSX_LDAP_BIND_DN` | The DN to bind as. The bind is anonymous without one. |
+| `--password-file` | `FREEDSX_LDAP_PASSWORD` | A file holding the password. The variable holds the password itself. |
+| `--starttls` | | Encrypt an `ldap://` connection. |
+| `--ca-file` | | The CA certificate to verify the server with. |
+| `--allow-cleartext` | | Allow passwords over an unencrypted `ldap://` connection. |
+
+On a terminal, you are asked for the password if it is not given.
+
+An option wins over its variable. The bind DN and password in the environment are only used with the server in
+`FREEDSX_LDAP_URI`, if it is set. The password is only used with the DN in `FREEDSX_LDAP_BIND_DN`, if it is set.
+
+# Commands
+
+## entry:add
+
+Add an entry from its DN and attributes. Repeat an attribute to give it more values:
+
+```bash
+bin/freedsx-ldap entry:add --uri ldaps://ldap.example.com --bind-dn cn=manager,cn=config \
+    ou=people,dc=example,dc=com objectClass=organizationalUnit description=People
+```
+
+Add entries from LDIF, by file or from standard input:
+
+```bash
+export FREEDSX_LDAP_URI=ldaps://ldap.example.com
+export FREEDSX_LDAP_BIND_DN=cn=manager,cn=config
+
+bin/freedsx-ldap entry:add --ldif people.ldif
+cat people.ldif | bin/freedsx-ldap entry:add --ldif=- --password-file password.txt
+```
+
+Give `userPassword` without a value to be asked for the password of the new entry:
+
+```bash
+bin/freedsx-ldap entry:add cn=amy,ou=people,dc=example,dc=com objectClass=person sn=Lee userPassword
+```
+
+Without a terminal, a password can only be given in LDIF.
+
+Entries are added one at a time. The command stops at the first one that fails, and entries already added are kept.
+
+# Exit Codes
+
+| Code | Meaning |
+|---|---|
+| 0 | Success. |
+| 1 | The command failed and nothing was changed. |
+| 2 | The input is not valid and nothing was sent. |
+| 3 | The command failed after making a change, or it is unknown whether a change was made. |

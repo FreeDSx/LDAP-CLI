@@ -1,0 +1,186 @@
+<?php
+
+declare(strict_types=1);
+
+/**
+ * This file is part of the FreeDSx LDAP CLI package.
+ *
+ * (c) Chad Sikorra <Chad.Sikorra@gmail.com>
+ *
+ * For the full copyright and license information, please view the LICENSE
+ * file that was distributed with this source code.
+ */
+
+namespace Tests\Support\FreeDSx\LdapCli;
+
+use FreeDSx\Ldap\ClientOptions;
+use FreeDSx\Ldap\Entry\Entry;
+use FreeDSx\Ldap\LdapClient;
+use RuntimeException;
+use Symfony\Component\Process\Process;
+
+use function array_map;
+use function bin2hex;
+use function fclose;
+use function glob;
+use function mkdir;
+use function parse_url;
+use function random_bytes;
+use function rawurlencode;
+use function rmdir;
+use function str_contains;
+use function stream_socket_get_name;
+use function stream_socket_server;
+use function sys_get_temp_dir;
+
+use const PHP_BINARY;
+use const PHP_URL_PORT;
+
+/**
+ * A real server in its own process, on a fresh database.
+ */
+final class TestServer
+{
+    public const UNIX = 'unix';
+
+    public const LDAPS = 'ldaps';
+
+    public const TCP = 'ldap';
+
+    public const BASE_DN = 'dc=example,dc=com';
+
+    public const MANAGER_DN = 'cn=manager,cn=config';
+
+    public const MANAGER_PASSWORD = 'manager-secret';
+
+    public const CERTIFICATE = __DIR__ . '/../resources/cert/server.crt';
+
+    public const READY = 'ready';
+
+    private const SCRIPT = __DIR__ . '/../bin/ldap-server.php';
+
+    private const START_TIMEOUT = 15;
+
+    private const STOP_TIMEOUT = 5;
+
+    private function __construct(
+        public readonly string $uri,
+        private readonly ClientOptions $clientOptions,
+        private readonly string $directory,
+        private readonly Process $process,
+    ) {}
+
+    public static function start(string $transport): self
+    {
+        $directory = sys_get_temp_dir() . '/ldap-cli-' . bin2hex(random_bytes(6));
+        mkdir($directory);
+        $port = $transport === self::UNIX
+            ? 0
+            : self::freePort();
+
+        $process = new Process(
+            [
+                PHP_BINARY,
+                self::SCRIPT,
+                $transport,
+                $directory,
+                (string) $port,
+            ],
+            timeout: null,
+        );
+        $server = new self(
+            $transport === self::UNIX
+                ? 'ldapi://' . rawurlencode("$directory/ldap.sock")
+                : "$transport://127.0.0.1:$port",
+            self::clientOptions(
+                $transport,
+                $directory,
+                $port,
+            ),
+            $directory,
+            $process,
+        );
+        $server->waitUntilReady();
+
+        return $server;
+    }
+
+    public function stop(): void
+    {
+        $this->process->stop(self::STOP_TIMEOUT);
+        array_map(
+            unlink(...),
+            glob("$this->directory/*") ?: [],
+        );
+        rmdir($this->directory);
+    }
+
+    public function find(string $dn): ?Entry
+    {
+        $client = new LdapClient($this->clientOptions);
+        $client->bind(
+            self::MANAGER_DN,
+            self::MANAGER_PASSWORD,
+        );
+
+        return $client->read($dn);
+    }
+
+    private function waitUntilReady(): void
+    {
+        $this->process->setTimeout(self::START_TIMEOUT);
+        $this->process->start();
+        $isReady = $this->process->waitUntil(
+            static fn(string $type, string $output): bool => str_contains(
+                $output,
+                self::READY,
+            ),
+        );
+        if (!$isReady) {
+            $this->stop();
+
+            throw new RuntimeException(
+                "The test server did not start: {$this->process->getOutput()}{$this->process->getErrorOutput()}",
+            );
+        }
+
+        $this->process->setTimeout(null);
+    }
+
+    private static function clientOptions(
+        string $transport,
+        string $directory,
+        int $port,
+    ): ClientOptions {
+        $options = new ClientOptions();
+
+        return $transport === self::UNIX
+            ? $options
+                ->setTransport('unix')
+                ->setServers(["$directory/ldap.sock"])
+            : $options
+                ->setServers(['127.0.0.1'])
+                ->setPort($port)
+                ->setUseSsl($transport === self::LDAPS)
+                ->setSslCaCert(self::CERTIFICATE);
+    }
+
+    private static function freePort(): int
+    {
+        $socket = stream_socket_server('tcp://127.0.0.1:0');
+        if ($socket === false) {
+            throw new RuntimeException('No free port was found.');
+        }
+
+        $port = parse_url(
+            'tcp://' . stream_socket_get_name(
+                $socket,
+                remote: false,
+            ),
+            PHP_URL_PORT,
+        );
+        fclose($socket);
+
+        return (int) $port;
+    }
+}

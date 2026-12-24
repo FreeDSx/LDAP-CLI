@@ -13,9 +13,13 @@ declare(strict_types=1);
 
 namespace Tests\Unit\FreeDSx\LdapCli;
 
+use FreeDSx\Ldap\Entry\Entry;
 use FreeDSx\Ldap\Exception\ConnectionException;
+use FreeDSx\Ldap\Exception\OperationException;
 use FreeDSx\LdapCli\CliApplication;
 use FreeDSx\LdapCli\Connection\Server\ServerUri;
+use FreeDSx\LdapCli\Entry\NewEntry;
+use FreeDSx\LdapCli\Exception\AddFailedException;
 use FreeDSx\LdapCli\Exception\CliExceptionInterface;
 use FreeDSx\LdapCli\Exception\ConnectFailedException;
 use FreeDSx\LdapCli\Exception\InvalidInputException;
@@ -98,7 +102,7 @@ final class CliApplicationTest extends TestCase
     }
 
     #[DataProvider('expectedFailureProvider')]
-    public function test_it_should_tell_apart_invalid_input_and_other_failures(
+    public function test_it_should_tell_apart_failures_that_may_have_made_a_change(
         CliExceptionInterface $failure,
         int $exitCode,
     ): void {
@@ -115,6 +119,8 @@ final class CliApplicationTest extends TestCase
      */
     public static function expectedFailureProvider(): iterable
     {
+        $entry = new NewEntry(new Entry('cn=amy,dc=example,dc=com'));
+
         yield 'invalid input' => [
             new InvalidInputException(),
             Command::INVALID,
@@ -125,6 +131,30 @@ final class CliApplicationTest extends TestCase
                 new ConnectionException(),
             ),
             Command::FAILURE,
+        ];
+        yield 'the first entry refused' => [
+            new AddFailedException(
+                $entry,
+                0,
+                new OperationException(),
+            ),
+            Command::FAILURE,
+        ];
+        yield 'a later entry refused' => [
+            new AddFailedException(
+                $entry,
+                1,
+                new OperationException(),
+            ),
+            CliApplication::INCOMPLETE,
+        ];
+        yield 'no answer for the first entry' => [
+            new AddFailedException(
+                $entry,
+                0,
+                new ConnectionException(),
+            ),
+            CliApplication::INCOMPLETE,
         ];
     }
 

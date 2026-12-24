@@ -17,6 +17,7 @@ use FreeDSx\Ldap\Exception\BindException;
 use FreeDSx\Ldap\Exception\OperationException;
 use FreeDSx\Ldap\Exception\ReferralException;
 use FreeDSx\Ldap\Operation\ResultCode;
+use FreeDSx\LdapCli\Exception\AddFailedException;
 use FreeDSx\LdapCli\Exception\CliExceptionInterface;
 use FreeDSx\LdapCli\Exception\ConnectFailedException;
 use Symfony\Component\Console\Output\OutputInterface;
@@ -42,6 +43,7 @@ class FailureReporter
     ): void {
         $lines = match (true) {
             $failure instanceof ConnectFailedException => $this->connectFailure($failure),
+            $failure instanceof AddFailedException => $this->addFailure($failure),
             default => [$failure->getMessage()],
         };
 
@@ -81,6 +83,41 @@ class FailureReporter
         }
 
         return $lines;
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function addFailure(AddFailedException $failure): array
+    {
+        $line = $failure->entry->line;
+        $outcome = $failure->isRefused()
+            ? 'was not added'
+            : 'may or may not have been added';
+        if ($line === null) {
+            return [
+                sprintf(
+                    '%s %s: %s',
+                    $failure->entry->dn(),
+                    $outcome,
+                    $this->reason($failure->reason),
+                ),
+            ];
+        }
+
+        return [
+            sprintf(
+                '%s %s (LDIF line %d): %s',
+                $failure->entry->dn(),
+                $outcome,
+                $line,
+                $this->reason($failure->reason),
+            ),
+            sprintf(
+                'Entries added before it: %d. The rest of the LDIF was not sent.',
+                $failure->added,
+            ),
+        ];
     }
 
     private function reason(Throwable $reason): string
