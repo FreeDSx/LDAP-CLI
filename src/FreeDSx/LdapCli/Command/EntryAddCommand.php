@@ -103,8 +103,10 @@ class EntryAddCommand extends ServerCommand
             $input,
             $output,
         );
-        if (!$settings->mayCarryPasswords) {
-            $this->assertNoPasswords($entries);
+        foreach ($entries as $entry) {
+            if ($entry->hasPassword()) {
+                $this->assertMayCarryPasswords($settings);
+            }
         }
         $this->askForMissingPasswords(
             $entries,
@@ -161,21 +163,6 @@ class EntryAddCommand extends ServerCommand
     /**
      * @param list<NewEntry> $entries
      */
-    private function assertNoPasswords(array $entries): void
-    {
-        foreach ($entries as $entry) {
-            if ($entry->hasPassword()) {
-                throw new InvalidInputException(
-                    'The entry has a password, which would be sent unencrypted. '
-                    . 'Use ldaps://, --starttls or, to send it anyway, --allow-cleartext.',
-                );
-            }
-        }
-    }
-
-    /**
-     * @param list<NewEntry> $entries
-     */
     private function askForMissingPasswords(
         array $entries,
         InputInterface $input,
@@ -183,8 +170,9 @@ class EntryAddCommand extends ServerCommand
     ): void {
         foreach ($entries as $entry) {
             foreach ($entry->missingPasswords() as $attribute) {
-                $attribute->add($this->passwords->read(
+                $attribute->add($this->passwords->ask(
                     $entry->dn(),
+                    '--ldif',
                     $input,
                     ErrorOutput::of($output),
                 ));

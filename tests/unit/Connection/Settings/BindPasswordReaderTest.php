@@ -54,7 +54,7 @@ final class BindPasswordReaderTest extends TestCase
     }
 
     #[DataProvider('contentsProvider')]
-    public function test_it_should_drop_only_one_line_ending_from_a_file(
+    public function test_it_should_drop_only_what_an_editor_adds_to_a_file(
         string $contents,
         string $expected,
     ): void {
@@ -87,6 +87,10 @@ final class BindPasswordReaderTest extends TestCase
         ];
         yield 'a Windows line ending' => [
             "secret\r\n",
+            'secret',
+        ];
+        yield 'a byte order mark' => [
+            "\u{FEFF}secret\r\n",
             'secret',
         ];
         yield 'two line endings' => [

@@ -71,13 +71,34 @@ Without a terminal, a password can only be given in LDIF.
 
 Entries are added one at a time. The command stops at the first one that fails, and entries already added are kept.
 
+## user:add
+
+Add a user by username and name. You are asked for the password twice:
+
+```bash
+bin/freedsx-ldap user:add amy --first-name Amy --last-name Lee --mail amy@example.com \
+    --base-dn dc=example,dc=com --users-path ou=staff
+```
+
+This adds `uid=amy,ou=staff,dc=example,dc=com` as an `inetOrgPerson`. Give more attributes as `name=value`. The full name
+(`cn`) is built from the names unless you give one.
+
+Save `--base-dn` and `--users-path` in a [profile](#profileset-profilelist-and-profileremove) to leave them out. The users
+path is relative to the base DN, and has to exist.
+
+Use `--new-password-file` to read the password from a file, or `--no-password` to add the user without one. One of them is
+needed when there is no terminal.
+
+A username that is already used below the base DN is refused, as the server cannot tell two users apart by it when they
+log in. Only entries you can read are checked.
+
 ## profile:set, profile:list and profile:remove
 
 Save the connection settings for a server under a name:
 
 ```bash
 bin/freedsx-ldap profile:set default --uri ldaps://ldap.example.com --ca-file ca.pem \
-    --bind-dn cn=manager,cn=config --base-dn dc=example,dc=com
+    --bind-dn cn=manager,cn=config --base-dn dc=example,dc=com --users-path ou=staff
 bin/freedsx-ldap profile:list
 bin/freedsx-ldap profile:remove default
 ```

@@ -48,18 +48,22 @@ class LayoutOptions
     }
 
     /**
+     * Fills in what was not typed from what was saved.
+     *
      * @throws InvalidInputException
      */
-    public function read(InputInterface $input): DirectoryLayout
-    {
+    public function read(
+        InputInterface $input,
+        DirectoryLayout $saved = new DirectoryLayout(),
+    ): DirectoryLayout {
         /** @var string|null $baseDn */
         $baseDn = $input->getOption(self::BASE_DN);
         /** @var string|null $usersPath */
         $usersPath = $input->getOption(self::USERS_PATH);
 
         return new DirectoryLayout(
-            $baseDn,
-            $usersPath,
+            $baseDn ?? $saved->baseDn,
+            $usersPath ?? $saved->usersPath,
         );
     }
 }

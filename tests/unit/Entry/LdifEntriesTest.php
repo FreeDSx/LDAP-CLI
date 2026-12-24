@@ -17,6 +17,7 @@ use FreeDSx\LdapCli\Entry\LdifEntries;
 use FreeDSx\LdapCli\Exception\InvalidInputException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\FreeDSx\LdapCli\TemporaryDirectory;
 
 final class LdifEntriesTest extends TestCase
 {
@@ -41,7 +42,7 @@ final class LdifEntriesTest extends TestCase
 
     public function test_it_should_keep_the_line_and_controls_of_each_entry(): void
     {
-        $entries = $this->subject->fromString("\u{FEFF}" . self::LDIF);
+        $entries = $this->subject->fromString(self::LDIF);
 
         self::assertCount(
             2,
@@ -105,10 +106,25 @@ final class LdifEntriesTest extends TestCase
             "dn: cn=amy,dc=example,dc=com\nuserPassword : secret\n",
             'An attribute name is not valid (LDIF line 1)',
         ];
-        yield 'UTF-16' => [
-            "\xFF\xFEd\0n\0:\0",
-            'UTF-16',
-        ];
+    }
+
+    public function test_it_should_read_a_file_that_starts_with_a_byte_order_mark(): void
+    {
+        $directory = TemporaryDirectory::create();
+
+        try {
+            $entries = $this->subject->fromFile($directory->write(
+                'people.ldif',
+                "\u{FEFF}" . self::LDIF,
+            ));
+        } finally {
+            $directory->remove();
+        }
+
+        self::assertCount(
+            2,
+            $entries,
+        );
     }
 
     public function test_it_should_refuse_a_file_that_cannot_be_read(): void

@@ -92,8 +92,16 @@ final class NewPasswordReaderTest extends TestCase
             ->method('ask');
 
         $this->expectException(InvalidInputException::class);
+        $this->expectExceptionMessage('Use --ldif.');
 
         $this->read();
+    }
+
+    public function test_it_should_refuse_an_empty_password_file(): void
+    {
+        $this->expectExceptionObject(new InvalidInputException('The new password file is empty.'));
+
+        $this->subject->fromFile('php://memory');
     }
 
     private function answer(
@@ -114,8 +122,9 @@ final class NewPasswordReaderTest extends TestCase
 
     private function read(): string
     {
-        return $this->subject->read(
+        return $this->subject->ask(
             self::DN,
+            '--ldif',
             new ArrayInput([]),
             new NullOutput(),
         );

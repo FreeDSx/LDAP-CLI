@@ -20,6 +20,7 @@ use FreeDSx\Ldap\Operation\ResultCode;
 use FreeDSx\LdapCli\Exception\AddFailedException;
 use FreeDSx\LdapCli\Exception\CliExceptionInterface;
 use FreeDSx\LdapCli\Exception\ConnectFailedException;
+use FreeDSx\LdapCli\Exception\SearchFailedException;
 use Symfony\Component\Console\Output\OutputInterface;
 use Throwable;
 
@@ -44,6 +45,9 @@ class FailureReporter
         $lines = match (true) {
             $failure instanceof ConnectFailedException => $this->connectFailure($failure),
             $failure instanceof AddFailedException => $this->addFailure($failure),
+            $failure instanceof SearchFailedException => [
+                "Searching $failure->baseDn failed: {$this->reason($failure->reason)}",
+            ],
             default => [$failure->getMessage()],
         };
 

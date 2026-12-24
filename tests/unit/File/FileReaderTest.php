@@ -17,6 +17,7 @@ use FreeDSx\LdapCli\Exception\InvalidInputException;
 use FreeDSx\LdapCli\File\FileReader;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\FreeDSx\LdapCli\TemporaryDirectory;
 
 use function file_get_contents;
 
@@ -31,6 +32,37 @@ final class FileReaderTest extends TestCase
                 'LDIF',
             ),
         );
+    }
+
+    #[DataProvider('utf16Provider')]
+    public function test_it_should_refuse_text_in_utf16(string $contents): void
+    {
+        $directory = TemporaryDirectory::create();
+        $path = $directory->write(
+            'password',
+            $contents,
+        );
+        $this->expectExceptionObject(new InvalidInputException(
+            'The password file is encoded as UTF-16. Save it as UTF-8.',
+        ));
+
+        try {
+            FileReader::readText(
+                $path,
+                'password file',
+            );
+        } finally {
+            $directory->remove();
+        }
+    }
+
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function utf16Provider(): iterable
+    {
+        yield 'little endian' => ["\xFF\xFEs\0"];
+        yield 'big endian' => ["\xFE\xFF\0s"];
     }
 
     #[DataProvider('unreadableProvider')]

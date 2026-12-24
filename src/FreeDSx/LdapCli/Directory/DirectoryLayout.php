@@ -43,6 +43,20 @@ readonly class DirectoryLayout
         }
     }
 
+    /**
+     * @throws InvalidInputException
+     */
+    public function usersDn(): string
+    {
+        if ($this->usersPath === null) {
+            throw new InvalidInputException(
+                'There is no location for users. Use --base-dn and --users-path, or save them with profile:set.',
+            );
+        }
+
+        return "$this->usersPath,$this->baseDn";
+    }
+
     private function assertUsersPath(
         string $usersPath,
         ?string $baseDn,

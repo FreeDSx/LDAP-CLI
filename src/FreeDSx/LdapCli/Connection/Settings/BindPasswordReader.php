@@ -15,12 +15,10 @@ namespace FreeDSx\LdapCli\Connection\Settings;
 
 use FreeDSx\LdapCli\Connection\Settings\Source\CredentialValues;
 use FreeDSx\LdapCli\Exception\InvalidInputException;
-use FreeDSx\LdapCli\File\FileReader;
+use FreeDSx\LdapCli\Password\PasswordFile;
 use FreeDSx\LdapCli\Password\PasswordPromptInterface;
 use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Output\OutputInterface;
-
-use function preg_replace;
 
 /**
  * Reads the password to bind with from its file, the chosen value or the user.
@@ -42,7 +40,10 @@ readonly class BindPasswordReader
         OutputInterface $output,
     ): string {
         $password = match (true) {
-            $credentials->passwordFile !== null => $this->fromFile($credentials->passwordFile),
+            $credentials->passwordFile !== null => PasswordFile::read(
+                $credentials->passwordFile,
+                'password file',
+            ),
             $credentials->password !== null => $credentials->password,
             default => $this->fromPrompt(
                 "Password for $credentials->bindDn",
@@ -55,18 +56,6 @@ readonly class BindPasswordReader
         }
 
         return $password;
-    }
-
-    private function fromFile(string $file): string
-    {
-        return (string) preg_replace(
-            '/\r?\n\z/',
-            '',
-            FileReader::read(
-                $file,
-                'password file',
-            ),
-        );
     }
 
     private function fromPrompt(

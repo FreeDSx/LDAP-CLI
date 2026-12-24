@@ -59,6 +59,21 @@ abstract class ServerCommand extends Command
     }
 
     /**
+     * @throws InvalidInputException
+     */
+    protected function assertMayCarryPasswords(ConnectionSettings $settings): void
+    {
+        if ($settings->mayCarryPasswords) {
+            return;
+        }
+
+        throw new InvalidInputException(
+            'The password of the new entry would be sent unencrypted. '
+            . 'Use ldaps://, --starttls or, to send it anyway, --allow-cleartext.',
+        );
+    }
+
+    /**
      * @throws ConnectFailedException
      */
     protected function connect(ConnectionSettings $settings): LdapClient

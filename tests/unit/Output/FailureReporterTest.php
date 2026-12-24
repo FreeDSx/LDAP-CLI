@@ -25,6 +25,7 @@ use FreeDSx\LdapCli\Exception\AddFailedException;
 use FreeDSx\LdapCli\Exception\CliExceptionInterface;
 use FreeDSx\LdapCli\Exception\ConnectFailedException;
 use FreeDSx\LdapCli\Exception\InvalidInputException;
+use FreeDSx\LdapCli\Exception\SearchFailedException;
 use FreeDSx\LdapCli\Output\FailureReporter;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -151,6 +152,16 @@ final class FailureReporterTest extends TestCase
                 ),
             ),
             ['cn=amy,dc=example,dc=com was not added: the server refers the request to ldap://main.example.com/'],
+        ];
+        yield 'a refused search' => [
+            new SearchFailedException(
+                'dc=example,dc=com',
+                OperationException::relayed(
+                    'No.',
+                    50,
+                ),
+            ),
+            ['Searching dc=example,dc=com failed: insufficientAccessRights (50): No.'],
         ];
         yield 'a connection lost partway through LDIF' => [
             new AddFailedException(

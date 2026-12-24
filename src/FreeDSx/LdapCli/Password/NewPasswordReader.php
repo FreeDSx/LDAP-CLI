@@ -18,7 +18,7 @@ use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Output\OutputInterface;
 
 /**
- * Asks twice for the password to give an entry.
+ * Reads the password to give an entry.
  *
  * @internal
  *
@@ -31,14 +31,33 @@ readonly class NewPasswordReader
     /**
      * @throws InvalidInputException
      */
-    public function read(
+    public function fromFile(string $path): string
+    {
+        $password = PasswordFile::read(
+            $path,
+            'new password file',
+        );
+        if ($password === '') {
+            throw new InvalidInputException('The new password file is empty.');
+        }
+
+        return $password;
+    }
+
+    /**
+     * Asks twice, or says what to use instead when no one can answer.
+     *
+     * @throws InvalidInputException
+     */
+    public function ask(
         string $dn,
+        string $instead,
         InputInterface $input,
         OutputInterface $output,
     ): string {
         if (!$this->prompt->isAvailable($input)) {
             throw new InvalidInputException(
-                'The new password can only be asked for on a terminal, without -q or -n. Use --ldif.',
+                "The new password can only be asked for on a terminal, without -q or -n. Use $instead.",
             );
         }
 

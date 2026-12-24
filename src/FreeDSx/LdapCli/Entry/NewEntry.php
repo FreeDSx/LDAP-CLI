@@ -54,6 +54,21 @@ readonly class NewEntry
     }
 
     /**
+     * The same entry, placed below the given DN.
+     */
+    public function under(string $parentDn): self
+    {
+        return new self(
+            new Entry(
+                "{$this->dn()},$parentDn",
+                ...$this->entry->getAttributes(),
+            ),
+            $this->controls,
+            $this->line,
+        );
+    }
+
+    /**
      * What makes the entry impossible to add on any server, if anything.
      */
     public function problem(): ?string

@@ -18,6 +18,9 @@ use FreeDSx\LdapCli\Exception\InvalidInputException;
 use function file_get_contents;
 use function is_dir;
 use function is_readable;
+use function str_starts_with;
+use function strlen;
+use function substr;
 
 /**
  * Reads the files the user names, saying which one cannot be read.
@@ -28,6 +31,13 @@ use function is_readable;
  */
 class FileReader
 {
+    private const UTF8_MARK = "\u{FEFF}";
+
+    private const UTF16_MARKS = [
+        "\xFF\xFE",
+        "\xFE\xFF",
+    ];
+
     /**
      * @throws InvalidInputException
      */
@@ -43,6 +53,33 @@ class FileReader
         }
 
         return $contents;
+    }
+
+    /**
+     * Leaves out the byte order mark that some editors write first.
+     *
+     * @throws InvalidInputException
+     */
+    public static function readText(
+        string $path,
+        string $description,
+    ): string {
+        $text = self::read(
+            $path,
+            $description,
+        );
+        foreach (self::UTF16_MARKS as $mark) {
+            if (str_starts_with($text, $mark)) {
+                throw new InvalidInputException("The $description is encoded as UTF-16. Save it as UTF-8.");
+            }
+        }
+
+        return str_starts_with($text, self::UTF8_MARK)
+            ? substr(
+                $text,
+                strlen(self::UTF8_MARK),
+            )
+            : $text;
     }
 
     /**

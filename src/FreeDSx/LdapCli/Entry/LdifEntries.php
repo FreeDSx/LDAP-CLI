@@ -21,9 +21,6 @@ use FreeDSx\LdapCli\Exception\InvalidInputException;
 use FreeDSx\LdapCli\File\FileReader;
 
 use function sprintf;
-use function str_starts_with;
-use function strlen;
-use function substr;
 
 /**
  * Reads the entries of an LDIF, refusing it whole when any record cannot be added.
@@ -34,13 +31,6 @@ use function substr;
  */
 class LdifEntries
 {
-    private const UTF8_MARK = "\u{FEFF}";
-
-    private const UTF16_MARKS = [
-        "\xFF\xFE",
-        "\xFE\xFF",
-    ];
-
     /**
      * @return non-empty-list<NewEntry>
      *
@@ -48,7 +38,7 @@ class LdifEntries
      */
     public function fromFile(string $file): array
     {
-        return $this->fromString(FileReader::read(
+        return $this->fromString(FileReader::readText(
             $file,
             'LDIF',
         ));
@@ -74,18 +64,6 @@ class LdifEntries
 
     private function parse(string $ldif): LdifChanges
     {
-        foreach (self::UTF16_MARKS as $mark) {
-            if (str_starts_with($ldif, $mark)) {
-                throw new InvalidInputException('The LDIF is encoded as UTF-16. Save it as UTF-8.');
-            }
-        }
-        if (str_starts_with($ldif, self::UTF8_MARK)) {
-            $ldif = substr(
-                $ldif,
-                strlen(self::UTF8_MARK),
-            );
-        }
-
         try {
             return LdifChanges::fromString($ldif);
         } catch (LdifParseException $e) {
