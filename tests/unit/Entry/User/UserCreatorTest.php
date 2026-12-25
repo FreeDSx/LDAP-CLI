@@ -11,7 +11,7 @@ declare(strict_types=1);
  * file that was distributed with this source code.
  */
 
-namespace Tests\Unit\FreeDSx\LdapCli\User;
+namespace Tests\Unit\FreeDSx\LdapCli\Entry\User;
 
 use FreeDSx\Ldap\Entry\Entry;
 use FreeDSx\Ldap\Exception\ConnectionException;
@@ -22,34 +22,34 @@ use FreeDSx\LdapCli\Directory\DirectoryLayout;
 use FreeDSx\LdapCli\Entry\EntryAdder;
 use FreeDSx\LdapCli\Entry\EntryFinder;
 use FreeDSx\LdapCli\Entry\NewEntry;
+use FreeDSx\LdapCli\Entry\User\UserCreator;
 use FreeDSx\LdapCli\Exception\AddFailedException;
 use FreeDSx\LdapCli\Exception\IncompleteSearchException;
 use FreeDSx\LdapCli\Exception\RuntimeException;
-use FreeDSx\LdapCli\User\UserAdder;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 use Throwable;
 
-final class UserAdderTest extends TestCase
+final class UserCreatorTest extends TestCase
 {
     private LdapClient&MockObject $client;
 
     private EntryFinder&MockObject $finder;
 
-    private UserAdder $subject;
+    private UserCreator $subject;
 
     protected function setUp(): void
     {
         $this->client = $this->createMock(LdapClient::class);
         $this->finder = $this->createMock(EntryFinder::class);
-        $this->subject = new UserAdder(
+        $this->subject = new UserCreator(
             $this->finder,
             new EntryAdder(),
         );
     }
 
-    public function test_it_should_not_add_a_username_that_is_taken_anywhere_below_the_base_dn(): void
+    public function test_it_should_not_create_a_username_that_is_taken_anywhere_below_the_base_dn(): void
     {
         $this->finder
             ->method('find')
@@ -67,14 +67,14 @@ final class UserAdderTest extends TestCase
             'The username amy is taken by uid=amy,ou=sales,dc=example,dc=com.',
         ));
 
-        $this->add();
+        $this->create();
     }
 
     /**
      * @param list<string> $found
      */
     #[DataProvider('incompleteProvider')]
-    public function test_it_should_not_add_a_user_after_an_incomplete_search(
+    public function test_it_should_not_create_a_user_after_an_incomplete_search(
         array $found,
         string $message,
     ): void {
@@ -90,7 +90,7 @@ final class UserAdderTest extends TestCase
         $this->expectException(RuntimeException::class);
         $this->expectExceptionMessage($message);
 
-        $this->add();
+        $this->create();
     }
 
     /**
@@ -112,20 +112,20 @@ final class UserAdderTest extends TestCase
     {
         $this->refuse(self::refusal(ResultCode::NO_SUCH_OBJECT));
         $this->expectException(RuntimeException::class);
-        $this->expectExceptionMessage('ou=staff,dc=example,dc=com does not exist. Add it with entry:add');
+        $this->expectExceptionMessage('ou=staff,dc=example,dc=com does not exist. Create it with entry:create');
 
-        $this->add();
+        $this->create();
     }
 
     #[DataProvider('failureProvider')]
-    public function test_it_should_keep_whether_the_user_may_have_been_added(
+    public function test_it_should_keep_whether_the_user_may_have_been_created(
         Throwable $failure,
         bool $isRefused,
     ): void {
         $this->refuse($failure);
 
         try {
-            $this->add();
+            $this->create();
             self::fail('The failure was not reported.');
         } catch (AddFailedException $e) {
             self::assertSame(
@@ -168,9 +168,9 @@ final class UserAdderTest extends TestCase
         );
     }
 
-    private function add(): void
+    private function create(): void
     {
-        $this->subject->add(
+        $this->subject->create(
             $this->client,
             'amy',
             new NewEntry(new Entry('uid=amy,ou=staff,dc=example,dc=com')),

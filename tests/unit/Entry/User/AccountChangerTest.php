@@ -11,7 +11,7 @@ declare(strict_types=1);
  * file that was distributed with this source code.
  */
 
-namespace Tests\Unit\FreeDSx\LdapCli\User;
+namespace Tests\Unit\FreeDSx\LdapCli\Entry\User;
 
 use FreeDSx\Ldap\Entry\Change;
 use FreeDSx\Ldap\Entry\Entry;
@@ -20,11 +20,11 @@ use FreeDSx\Ldap\Exception\OperationException;
 use FreeDSx\Ldap\LdapClient;
 use FreeDSx\Ldap\Operation\ResultCode;
 use FreeDSx\Ldap\Operations;
+use FreeDSx\LdapCli\Entry\User\AccountChanger;
 use FreeDSx\LdapCli\Exception\AccountChangeFailedException;
 use FreeDSx\LdapCli\Exception\IdentityFailedException;
 use FreeDSx\LdapCli\Exception\RuntimeException;
 use FreeDSx\LdapCli\Exception\SearchFailedException;
-use FreeDSx\LdapCli\User\AccountChanger;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;

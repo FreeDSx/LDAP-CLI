@@ -55,7 +55,7 @@ final class BinaryTest extends TestCase
     {
         $process = CliProcess::run(
             [
-                'entry:add',
+                'entry:create',
                 'dc=example,dc=com',
                 'objectClass=domain',
                 '--uri=ldap://127.0.0.1:1',
@@ -88,7 +88,7 @@ final class BinaryTest extends TestCase
     {
         $process = CliProcess::run(
             [
-                'entry:add',
+                'entry:create',
                 '--ldif=-',
                 '-vvv',
             ],
@@ -113,7 +113,7 @@ final class BinaryTest extends TestCase
     {
         $process = CliProcess::run(
             [
-                'entry:add',
+                'entry:create',
                 'dc=example,dc=com',
                 'objectClass=domain',
                 '--bind-dn=cn=manager,cn=config',

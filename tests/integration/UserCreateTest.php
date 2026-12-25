@@ -22,7 +22,7 @@ use Tests\Support\FreeDSx\LdapCli\TestServer;
 
 use const PHP_OS_FAMILY;
 
-final class UserAddTest extends TestCase
+final class UserCreateTest extends TestCase
 {
     private const AMY = 'uid=amy,ou=staff,dc=example,dc=com';
 
@@ -49,12 +49,12 @@ final class UserAddTest extends TestCase
         $this->directory = TemporaryDirectory::create();
         $this->server = TestServer::start(TestServer::UNIX);
         $this->execute([
-            'entry:add',
+            'entry:create',
             'dc=example,dc=com',
             'objectClass=domain',
         ]);
         $this->execute([
-            'entry:add',
+            'entry:create',
             'ou=staff,dc=example,dc=com',
             'objectClass=organizationalUnit',
         ]);
@@ -70,7 +70,7 @@ final class UserAddTest extends TestCase
         }
     }
 
-    public function test_it_should_add_a_user_where_the_profile_says_who_can_log_in_by_username(): void
+    public function test_it_should_create_a_user_where_the_profile_says_who_can_log_in_by_username(): void
     {
         $this->execute([
             'profile:set',
@@ -82,7 +82,7 @@ final class UserAddTest extends TestCase
 
         $process = $this->execute(
             [
-                'user:add',
+                'user:create',
                 'amy',
                 ...self::NAMES,
                 '--mail=amy@example.com',
@@ -101,7 +101,7 @@ final class UserAddTest extends TestCase
             $process->getErrorOutput(),
         );
         self::assertSame(
-            'Added ' . self::AMY . "\n",
+            'Created ' . self::AMY . "\n",
             $process->getOutput(),
         );
         $user = $this->server->find(self::AMY);
@@ -119,10 +119,10 @@ final class UserAddTest extends TestCase
         );
     }
 
-    public function test_it_should_add_a_username_that_has_to_be_escaped(): void
+    public function test_it_should_create_a_username_that_has_to_be_escaped(): void
     {
         $process = $this->execute([
-            'user:add',
+            'user:create',
             'lee, (bob)*',
             '--last-name=Lee',
             ...self::LOCATION,
@@ -134,7 +134,7 @@ final class UserAddTest extends TestCase
         ]);
 
         self::assertSame(
-            "Added uid=lee\\2c (bob)*,ou=staff,dc=example,dc=com\n",
+            "Created uid=lee\\2c (bob)*,ou=staff,dc=example,dc=com\n",
             $process->getOutput(),
         );
         $this->assertCanLogIn(
@@ -146,7 +146,7 @@ final class UserAddTest extends TestCase
     public function test_it_should_say_which_rule_of_the_policy_refused_the_password(): void
     {
         $this->execute([
-            'entry:add',
+            'entry:create',
             TestServer::POLICY_DN,
             'objectClass=device',
             'objectClass=pwdPolicy',
@@ -155,7 +155,7 @@ final class UserAddTest extends TestCase
         ]);
 
         $process = $this->execute([
-            'user:add',
+            'user:create',
             'amy',
             ...self::NAMES,
             ...self::LOCATION,
@@ -167,7 +167,7 @@ final class UserAddTest extends TestCase
         ]);
 
         self::assertSame(
-            self::AMY . " was not added: constraintViolation (19): The password is too short.\n",
+            self::AMY . " was not created: constraintViolation (19): The password is too short.\n",
             $process->getErrorOutput(),
         );
     }
@@ -175,14 +175,14 @@ final class UserAddTest extends TestCase
     public function test_it_should_refuse_a_username_that_is_taken_elsewhere(): void
     {
         $this->execute([
-            'entry:add',
+            'entry:create',
             'uid=amy,dc=example,dc=com',
             'objectClass=inetOrgPerson',
             'cn=Amy',
             'sn=Lee',
         ]);
 
-        $process = $this->addWithoutPassword(self::LOCATION);
+        $process = $this->createWithoutPassword(self::LOCATION);
 
         self::assertSame(
             1,
@@ -197,7 +197,7 @@ final class UserAddTest extends TestCase
 
     public function test_it_should_say_what_to_do_when_the_location_does_not_exist(): void
     {
-        $process = $this->addWithoutPassword([
+        $process = $this->createWithoutPassword([
             '--base-dn=dc=example,dc=com',
             '--users-path=ou=missing',
         ]);
@@ -207,7 +207,7 @@ final class UserAddTest extends TestCase
             $process->getExitCode(),
         );
         self::assertStringContainsString(
-            'ou=missing,dc=example,dc=com does not exist. Add it with entry:add, or choose another location',
+            'ou=missing,dc=example,dc=com does not exist. Create it with entry:create, or choose another location',
             $process->getErrorOutput(),
         );
     }
@@ -220,7 +220,7 @@ final class UserAddTest extends TestCase
 
         $process = CliProcess::runOnTerminal(
             [
-                'user:add',
+                'user:create',
                 'amy',
                 ...self::NAMES,
                 ...self::LOCATION,
@@ -241,7 +241,7 @@ final class UserAddTest extends TestCase
             $process->getErrorOutput(),
         );
         self::assertStringContainsString(
-            'Added ' . self::AMY,
+            'Created ' . self::AMY,
             $process->getOutput(),
         );
         self::assertNotNull($this->server->find(self::AMY)?->get('userPassword'));
@@ -255,7 +255,7 @@ final class UserAddTest extends TestCase
             'insufficientAccessRights (50)',
             $this->execute(
                 [
-                    'entry:add',
+                    'entry:create',
                     'ou=sales,dc=example,dc=com',
                     'objectClass=organizationalUnit',
                 ],
@@ -270,10 +270,10 @@ final class UserAddTest extends TestCase
     /**
      * @param list<string> $location
      */
-    private function addWithoutPassword(array $location): Process
+    private function createWithoutPassword(array $location): Process
     {
         return $this->execute([
-            'user:add',
+            'user:create',
             'amy',
             ...self::NAMES,
             ...$location,

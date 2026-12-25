@@ -42,52 +42,52 @@ is only used with the DN in `FREEDSX_LDAP_BIND_DN`, if it is set. A saved passwo
 
 # Commands
 
-## entry:add
+## entry:create
 
-Add an entry from its DN and attributes. Repeat an attribute to give it more values:
+Create an entry from its DN and attributes. Repeat an attribute to give it more values:
 
 ```bash
-bin/freedsx-ldap entry:add --uri ldaps://ldap.example.com --bind-dn cn=manager,cn=config \
+bin/freedsx-ldap entry:create --uri ldaps://ldap.example.com --bind-dn cn=manager,cn=config \
     ou=people,dc=example,dc=com objectClass=organizationalUnit description=People
 ```
 
-Add entries from LDIF, by file or from standard input:
+Create entries from LDIF, by file or from standard input:
 
 ```bash
 export FREEDSX_LDAP_URI=ldaps://ldap.example.com
 export FREEDSX_LDAP_BIND_DN=cn=manager,cn=config
 
-bin/freedsx-ldap entry:add --ldif people.ldif
-cat people.ldif | bin/freedsx-ldap entry:add --ldif=- --password-file password.txt
+bin/freedsx-ldap entry:create --ldif people.ldif
+cat people.ldif | bin/freedsx-ldap entry:create --ldif=- --password-file password.txt
 ```
 
 Give `userPassword` without a value to be asked for the password of the new entry:
 
 ```bash
-bin/freedsx-ldap entry:add cn=amy,ou=people,dc=example,dc=com objectClass=person sn=Lee userPassword
+bin/freedsx-ldap entry:create cn=amy,ou=people,dc=example,dc=com objectClass=person sn=Lee userPassword
 ```
 
 Without a terminal, a password can only be given in LDIF.
 
-Entries are added one at a time. The command stops at the first one that fails, and entries already added are kept.
+Entries are created one at a time. The command stops at the first one that fails, and entries already created are kept.
 
-## user:add
+## user:create
 
-Add a user by username and name. You are asked for the password twice:
+Create a user by username and name. You are asked for the password twice:
 
 ```bash
-bin/freedsx-ldap user:add amy --first-name Amy --last-name Lee --mail amy@example.com \
+bin/freedsx-ldap user:create amy --first-name Amy --last-name Lee --mail amy@example.com \
     --base-dn dc=example,dc=com --users-path ou=staff
 ```
 
-This adds `uid=amy,ou=staff,dc=example,dc=com` as an `inetOrgPerson`. Give more attributes as `name=value`. The full name
-(`cn`) is built from the names unless you give one.
+This creates `uid=amy,ou=staff,dc=example,dc=com` as an `inetOrgPerson`. Give more attributes as `name=value`. The full
+name (`cn`) is built from the names unless you give one.
 
 Save `--base-dn` and `--users-path` in a [profile](#profileset-profilelist-and-profileremove) to leave them out. The users
 path is relative to the base DN, and has to exist.
 
-Use `--new-password-file` to read the password from a file, or `--no-password` to add the user without one. One of them is
-needed when there is no terminal.
+Use `--new-password-file` to read the password from a file, or `--no-password` to create the user without one. One of
+them is needed when there is no terminal.
 
 A username that is already used below the base DN is refused, as the server cannot tell two users apart by it when they
 log in. Only entries you can read are checked.

@@ -44,16 +44,16 @@ final class EncryptedConnectionTest extends TestCase
      * @param list<string> $options
      */
     #[DataProvider('encryptionProvider')]
-    public function test_it_should_add_over_an_encrypted_connection_only_when_the_certificate_is_trusted(
+    public function test_it_should_create_over_an_encrypted_connection_only_when_the_certificate_is_trusted(
         string $transport,
         array $options,
         string $untrustedMessage,
     ): void {
         $this->server = TestServer::start($transport);
 
-        $untrusted = $this->add($options);
-        $isAddedUntrusted = $this->server->find(TestServer::BASE_DN) !== null;
-        $trusted = $this->add([
+        $untrusted = $this->create($options);
+        $isCreatedUntrusted = $this->server->find(TestServer::BASE_DN) !== null;
+        $trusted = $this->create([
             ...$options,
             '--ca-file',
             TestServer::CERTIFICATE,
@@ -67,7 +67,7 @@ final class EncryptedConnectionTest extends TestCase
             $untrustedMessage,
             $untrusted->getErrorOutput(),
         );
-        self::assertFalse($isAddedUntrusted);
+        self::assertFalse($isCreatedUntrusted);
         self::assertSame(
             '',
             $trusted->getErrorOutput(),
@@ -95,11 +95,11 @@ final class EncryptedConnectionTest extends TestCase
     /**
      * @param list<string> $options
      */
-    private function add(array $options): Process
+    private function create(array $options): Process
     {
         return CliProcess::run(
             [
-                'entry:add',
+                'entry:create',
                 TestServer::BASE_DN,
                 'objectClass=domain',
                 ...$options,

@@ -11,7 +11,7 @@ declare(strict_types=1);
  * file that was distributed with this source code.
  */
 
-namespace FreeDSx\LdapCli\User;
+namespace FreeDSx\LdapCli\Entry\User;
 
 use FreeDSx\Ldap\Controls;
 use FreeDSx\Ldap\Exception\OperationException;
@@ -29,13 +29,13 @@ use function iterator_to_array;
 use function sprintf;
 
 /**
- * Adds a user whose username is not taken, as a username held twice cannot be used to log in.
+ * Creates a user whose username is not taken, as a username held twice cannot be used to log in.
  *
  * @internal
  *
  * @author Chad Sikorra <Chad.Sikorra@gmail.com>
  */
-readonly class UserAdder
+readonly class UserCreator
 {
     public function __construct(
         private EntryFinder $finder,
@@ -45,7 +45,7 @@ readonly class UserAdder
     /**
      * @throws RuntimeException
      */
-    public function add(
+    public function create(
         LdapClient $client,
         string $uid,
         NewEntry $entry,
@@ -74,7 +74,7 @@ readonly class UserAdder
 
             throw new RuntimeException(
                 sprintf(
-                    '%s does not exist. Add it with entry:add, or choose another location with --users-path or in the profile.',
+                    '%s does not exist. Create it with entry:create, or choose another location with --users-path or in the profile.',
                     $layout->usersDn(),
                 ),
                 previous: $e,

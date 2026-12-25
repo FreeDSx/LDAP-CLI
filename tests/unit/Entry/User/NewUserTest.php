@@ -11,10 +11,10 @@ declare(strict_types=1);
  * file that was distributed with this source code.
  */
 
-namespace Tests\Unit\FreeDSx\LdapCli\User;
+namespace Tests\Unit\FreeDSx\LdapCli\Entry\User;
 
+use FreeDSx\LdapCli\Entry\User\NewUser;
 use FreeDSx\LdapCli\Exception\InvalidInputException;
-use FreeDSx\LdapCli\User\NewUser;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -143,7 +143,7 @@ final class NewUserTest extends TestCase
      * @param list<string> $attributes
      */
     #[DataProvider('invalidUserProvider')]
-    public function test_it_should_refuse_a_user_it_cannot_add(
+    public function test_it_should_refuse_a_user_it_cannot_create(
         string $uid,
         string $lastName,
         array $attributes,

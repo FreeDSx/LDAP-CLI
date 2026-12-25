@@ -47,7 +47,7 @@ final class UserPasswordTest extends TestCase
         $this->server = TestServer::start(TestServer::UNIX);
         $this->execute(
             [
-                'entry:add',
+                'entry:create',
                 '--ldif=-',
             ],
             input: <<<'LDIF'
@@ -143,7 +143,7 @@ final class UserPasswordTest extends TestCase
     {
         $this->execute(
             [
-                'entry:add',
+                'entry:create',
                 '--ldif=-',
             ],
             input: <<<'LDIF'
@@ -175,7 +175,7 @@ final class UserPasswordTest extends TestCase
         }
         $this->execute(
             [
-                'entry:add',
+                'entry:create',
                 '--ldif=-',
             ],
             input: $ldif,
@@ -288,7 +288,7 @@ final class UserPasswordTest extends TestCase
             'The password must be changed',
             $this->execute(
                 [
-                    'entry:add',
+                    'entry:create',
                     'ou=sales,dc=example,dc=com',
                     'objectClass=organizationalUnit',
                 ],

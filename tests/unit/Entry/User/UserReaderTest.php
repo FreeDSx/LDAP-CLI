@@ -11,19 +11,19 @@ declare(strict_types=1);
  * file that was distributed with this source code.
  */
 
-namespace Tests\Unit\FreeDSx\LdapCli\User;
+namespace Tests\Unit\FreeDSx\LdapCli\Entry\User;
 
 use FreeDSx\Ldap\Entry\Entry;
 use FreeDSx\Ldap\Exception\ConnectionException;
 use FreeDSx\Ldap\LdapClient;
 use FreeDSx\LdapCli\Directory\DirectoryLayout;
 use FreeDSx\LdapCli\Entry\EntryFinder;
+use FreeDSx\LdapCli\Entry\User\UserReader;
+use FreeDSx\LdapCli\Entry\User\UserReference;
+use FreeDSx\LdapCli\Entry\User\UserStatus;
 use FreeDSx\LdapCli\Exception\AmbiguousUserException;
 use FreeDSx\LdapCli\Exception\InvalidInputException;
 use FreeDSx\LdapCli\Exception\RuntimeException;
-use FreeDSx\LdapCli\User\UserReader;
-use FreeDSx\LdapCli\User\UserReference;
-use FreeDSx\LdapCli\User\UserStatus;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;

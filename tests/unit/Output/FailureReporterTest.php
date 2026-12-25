@@ -143,11 +143,11 @@ final class FailureReporterTest extends TestCase
                 new NewEntry($entry),
                 0,
                 OperationException::relayed(
-                    "No.\nAdded cn=amy",
+                    "No.\nCreated cn=amy",
                     50,
                 ),
             ),
-            ['cn=amy,dc=example,dc=com was not added: insufficientAccessRights (50): No.\0AAdded cn=amy'],
+            ['cn=amy,dc=example,dc=com was not created: insufficientAccessRights (50): No.\0ACreated cn=amy'],
         ];
         yield 'a referral' => [
             new AddFailedException(
@@ -158,7 +158,7 @@ final class FailureReporterTest extends TestCase
                     new LdapUrl('main.example.com'),
                 ),
             ),
-            ['cn=amy,dc=example,dc=com was not added: the server refers the request to ldap://main.example.com/'],
+            ['cn=amy,dc=example,dc=com was not created: the server refers the request to ldap://main.example.com/'],
         ];
         yield 'a password the policy refuses for a known reason' => [
             new AddFailedException(
@@ -166,7 +166,7 @@ final class FailureReporterTest extends TestCase
                 0,
                 self::policyRefusal(PwdPolicyError::PASSWORD_TOO_SHORT),
             ),
-            ['cn=amy,dc=example,dc=com was not added: constraintViolation (19): The password is too short.'],
+            ['cn=amy,dc=example,dc=com was not created: constraintViolation (19): The password is too short.'],
         ];
         yield 'a password the policy refuses for another reason' => [
             new AddFailedException(
@@ -174,7 +174,7 @@ final class FailureReporterTest extends TestCase
                 0,
                 self::policyRefusal(PwdPolicyError::INSUFFICIENT_PASSWORD_QUALITY),
             ),
-            ['cn=amy,dc=example,dc=com was not added: constraintViolation (19): Refused.'],
+            ['cn=amy,dc=example,dc=com was not created: constraintViolation (19): Refused.'],
         ];
         yield 'a refused account change' => [
             new AccountChangeFailedException(
@@ -274,8 +274,8 @@ final class FailureReporterTest extends TestCase
                 new ConnectionException('The connection was lost.'),
             ),
             [
-                'cn=amy,dc=example,dc=com may or may not have been added (LDIF line 12): The connection was lost.',
-                'Entries added before it: 3. The rest of the LDIF was not sent.',
+                'cn=amy,dc=example,dc=com may or may not have been created (LDIF line 12): The connection was lost.',
+                'Entries created before it: 3. The rest of the LDIF was not sent.',
             ],
         ];
     }

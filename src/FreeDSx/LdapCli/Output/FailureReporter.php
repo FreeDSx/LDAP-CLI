@@ -120,8 +120,8 @@ class FailureReporter
     {
         $line = $failure->entry->line;
         $outcome = $failure->isRefused()
-            ? 'was not added'
-            : 'may or may not have been added';
+            ? 'was not created'
+            : 'may or may not have been created';
         if ($line === null) {
             return [
                 sprintf(
@@ -142,7 +142,7 @@ class FailureReporter
                 $this->reason($failure->reason),
             ),
             sprintf(
-                'Entries added before it: %d. The rest of the LDIF was not sent.',
+                'Entries created before it: %d. The rest of the LDIF was not sent.',
                 $failure->added,
             ),
         ];

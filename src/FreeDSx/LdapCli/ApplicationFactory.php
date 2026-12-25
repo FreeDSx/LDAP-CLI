@@ -14,11 +14,11 @@ declare(strict_types=1);
 namespace FreeDSx\LdapCli;
 
 use Composer\InstalledVersions;
-use FreeDSx\LdapCli\Command\EntryAddCommand;
+use FreeDSx\LdapCli\Command\EntryCreateCommand;
 use FreeDSx\LdapCli\Command\Profile\ProfileListCommand;
 use FreeDSx\LdapCli\Command\Profile\ProfileRemoveCommand;
 use FreeDSx\LdapCli\Command\Profile\ProfileSetCommand;
-use FreeDSx\LdapCli\Command\User\UserAddCommand;
+use FreeDSx\LdapCli\Command\User\UserCreateCommand;
 use FreeDSx\LdapCli\Command\User\UserDisableCommand;
 use FreeDSx\LdapCli\Command\User\UserEnableCommand;
 use FreeDSx\LdapCli\Command\User\UserPasswordCommand;
@@ -37,6 +37,9 @@ use FreeDSx\LdapCli\Entry\AttributeArguments;
 use FreeDSx\LdapCli\Entry\EntryAdder;
 use FreeDSx\LdapCli\Entry\EntryFinder;
 use FreeDSx\LdapCli\Entry\LdifEntries;
+use FreeDSx\LdapCli\Entry\User\AccountChanger;
+use FreeDSx\LdapCli\Entry\User\UserCreator;
+use FreeDSx\LdapCli\Entry\User\UserReader;
 use FreeDSx\LdapCli\File\PathTrust;
 use FreeDSx\LdapCli\Output\FailureReporter;
 use FreeDSx\LdapCli\Password\ConsolePasswordPrompt;
@@ -47,9 +50,6 @@ use FreeDSx\LdapCli\Profile\ProfileFile;
 use FreeDSx\LdapCli\Profile\ProfileFormat;
 use FreeDSx\LdapCli\Profile\ProfilePath;
 use FreeDSx\LdapCli\Profile\ProfileStore;
-use FreeDSx\LdapCli\User\AccountChanger;
-use FreeDSx\LdapCli\User\UserAdder;
-use FreeDSx\LdapCli\User\UserReader;
 use Symfony\Component\Console\Application;
 use Symfony\Component\Console\CommandLoader\FactoryCommandLoader;
 use Symfony\Component\Console\Helper\QuestionHelper;
@@ -77,7 +77,7 @@ class ApplicationFactory
             InstalledVersions::getPrettyVersion(self::PACKAGE) ?? 'UNKNOWN',
         );
         $application->setCommandLoader(new FactoryCommandLoader([
-            EntryAddCommand::NAME => $this->makeEntryAddCommand(...),
+            EntryCreateCommand::NAME => $this->makeEntryCreateCommand(...),
             ProfileListCommand::NAME => fn(): ProfileListCommand => new ProfileListCommand(
                 $this->makeProfileStore(),
                 new ProfileFormat(),
@@ -91,7 +91,7 @@ class ApplicationFactory
                 new LayoutOptions(),
                 new PathTrust(),
             ),
-            UserAddCommand::NAME => $this->makeUserAddCommand(...),
+            UserCreateCommand::NAME => $this->makeUserCreateCommand(...),
             UserDisableCommand::NAME => fn(): UserStateCommand => $this->makeUserStateCommand(UserDisableCommand::class),
             UserEnableCommand::NAME => fn(): UserStateCommand => $this->makeUserStateCommand(UserEnableCommand::class),
             UserPasswordCommand::NAME => $this->makeUserPasswordCommand(...),
@@ -101,11 +101,11 @@ class ApplicationFactory
         return $application;
     }
 
-    private function makeEntryAddCommand(): EntryAddCommand
+    private function makeEntryCreateCommand(): EntryCreateCommand
     {
         $prompt = new ConsolePasswordPrompt(new QuestionHelper());
 
-        return new EntryAddCommand(
+        return new EntryCreateCommand(
             $this->makeSettingsReader($prompt),
             new ServerConnector(new ClientFactory()),
             new AttributeArguments(),
@@ -115,17 +115,17 @@ class ApplicationFactory
         );
     }
 
-    private function makeUserAddCommand(): UserAddCommand
+    private function makeUserCreateCommand(): UserCreateCommand
     {
         $prompt = new ConsolePasswordPrompt(new QuestionHelper());
 
-        return new UserAddCommand(
+        return new UserCreateCommand(
             $this->makeSettingsReader($prompt),
             new ServerConnector(new ClientFactory()),
             new LayoutOptions(),
             new AttributeArguments(),
             new NewPasswordReader($prompt),
-            new UserAdder(
+            new UserCreator(
                 new EntryFinder(),
                 new EntryAdder(),
             ),

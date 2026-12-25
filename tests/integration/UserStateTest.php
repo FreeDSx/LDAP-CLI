@@ -47,7 +47,7 @@ final class UserStateTest extends TestCase
         $this->server = TestServer::start(TestServer::UNIX);
         $this->execute(
             [
-                'entry:add',
+                'entry:create',
                 '--ldif=-',
             ],
             input: <<<'LDIF'

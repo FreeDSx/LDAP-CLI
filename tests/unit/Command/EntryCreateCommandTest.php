@@ -14,7 +14,7 @@ declare(strict_types=1);
 namespace Tests\Unit\FreeDSx\LdapCli\Command;
 
 use FreeDSx\Ldap\LdapClient;
-use FreeDSx\LdapCli\Command\EntryAddCommand;
+use FreeDSx\LdapCli\Command\EntryCreateCommand;
 use FreeDSx\LdapCli\Connection\ClientFactory;
 use FreeDSx\LdapCli\Connection\Server\ServerConnector;
 use FreeDSx\LdapCli\Connection\Settings\BindPasswordReader;
@@ -41,7 +41,7 @@ use function sys_get_temp_dir;
 use function tempnam;
 use function unlink;
 
-final class EntryAddCommandTest extends TestCase
+final class EntryCreateCommandTest extends TestCase
 {
     private const PASSWORD_LDIF = "dn: cn=amy,dc=example,dc=com\nuserPassword: secret\n";
 
@@ -61,7 +61,7 @@ final class EntryAddCommandTest extends TestCase
             sys_get_temp_dir(),
             'ldap-cli',
         );
-        $this->tester = new CommandTester(new EntryAddCommand(
+        $this->tester = new CommandTester(new EntryCreateCommand(
             new SettingsReader(
                 new OptionSource(),
                 new EnvironmentSource([EnvironmentSource::URI => 'ldap://ldap.example.com']),
@@ -82,17 +82,17 @@ final class EntryAddCommandTest extends TestCase
         unlink($this->file);
     }
 
-    public function test_it_should_print_each_added_dn_on_one_line(): void
+    public function test_it_should_print_each_created_dn_on_one_line(): void
     {
         $this->expectConnection();
 
-        $this->addLdif(
+        $this->createFromLdif(
             "dn: ou=<info>,dc=example,dc=com\nou: <info>\n\n"
-            . 'dn:: ' . base64_encode("cn=amy\nAdded cn=bob,dc=example,dc=com") . "\ncn: amy\n",
+            . 'dn:: ' . base64_encode("cn=amy\nCreated cn=bob,dc=example,dc=com") . "\ncn: amy\n",
         );
 
         self::assertSame(
-            "Added ou=<info>,dc=example,dc=com\nAdded cn=amy\\0AAdded cn=bob,dc=example,dc=com\n",
+            "Created ou=<info>,dc=example,dc=com\nCreated cn=amy\\0ACreated cn=bob,dc=example,dc=com\n",
             $this->tester->getDisplay(normalize: true),
         );
     }
@@ -101,7 +101,7 @@ final class EntryAddCommandTest extends TestCase
     {
         $this->expectConnection();
 
-        $this->addLdif(
+        $this->createFromLdif(
             self::PASSWORD_LDIF,
             ['--allow-cleartext' => true],
         );
@@ -113,7 +113,7 @@ final class EntryAddCommandTest extends TestCase
     {
         $this->expectRefusal('sent unencrypted');
 
-        $this->addLdif(self::PASSWORD_LDIF);
+        $this->createFromLdif(self::PASSWORD_LDIF);
     }
 
     public function test_it_should_not_ask_for_a_password_it_would_not_send(): void
@@ -191,7 +191,7 @@ final class EntryAddCommandTest extends TestCase
     /**
      * @param array<string, bool> $options
      */
-    private function addLdif(
+    private function createFromLdif(
         string $ldif,
         array $options = [],
     ): void {

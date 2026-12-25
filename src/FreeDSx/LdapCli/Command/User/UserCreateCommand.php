@@ -18,12 +18,12 @@ use FreeDSx\LdapCli\Connection\Server\ServerConnector;
 use FreeDSx\LdapCli\Connection\Settings\SettingsReader;
 use FreeDSx\LdapCli\Directory\LayoutOptions;
 use FreeDSx\LdapCli\Entry\AttributeArguments;
+use FreeDSx\LdapCli\Entry\User\NewUser;
+use FreeDSx\LdapCli\Entry\User\UserCreator;
 use FreeDSx\LdapCli\Exception\InvalidInputException;
 use FreeDSx\LdapCli\Output\ErrorOutput;
 use FreeDSx\LdapCli\Output\PrintableText;
 use FreeDSx\LdapCli\Password\NewPasswordReader;
-use FreeDSx\LdapCli\User\NewUser;
-use FreeDSx\LdapCli\User\UserAdder;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputArgument;
@@ -34,7 +34,7 @@ use Symfony\Component\Console\Output\OutputInterface;
 use function sprintf;
 
 /**
- * Adds one user, asking for the password unless told otherwise.
+ * Creates one user, asking for the password unless told otherwise.
  *
  * @internal
  *
@@ -42,11 +42,11 @@ use function sprintf;
  */
 #[AsCommand(
     name: self::NAME,
-    description: 'Add a user',
+    description: 'Create a user',
 )]
-class UserAddCommand extends ServerCommand
+class UserCreateCommand extends ServerCommand
 {
-    public const NAME = 'user:add';
+    public const NAME = 'user:create';
 
     private const USERNAME = 'username';
 
@@ -75,7 +75,7 @@ class UserAddCommand extends ServerCommand
         private readonly LayoutOptions $layout,
         private readonly AttributeArguments $arguments,
         private readonly NewPasswordReader $passwords,
-        private readonly UserAdder $users,
+        private readonly UserCreator $users,
     ) {
         parent::__construct(
             $settings,
@@ -107,7 +107,7 @@ class UserAddCommand extends ServerCommand
         $this->addOption(
             self::NO_PASSWORD,
             mode: InputOption::VALUE_NONE,
-            description: 'Add the user without a password',
+            description: 'Create the user without a password',
         );
         $this->layout->define($this->getDefinition());
 
@@ -161,7 +161,7 @@ class UserAddCommand extends ServerCommand
             );
         }
 
-        $this->users->add(
+        $this->users->create(
             $this->connect($settings),
             $user->uid,
             $entry,
@@ -169,7 +169,7 @@ class UserAddCommand extends ServerCommand
         );
         $output->writeln(
             sprintf(
-                'Added %s',
+                'Created %s',
                 PrintableText::escape($entry->dn()),
             ),
             OutputInterface::OUTPUT_RAW,

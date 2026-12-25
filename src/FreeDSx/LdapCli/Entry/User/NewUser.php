@@ -11,7 +11,7 @@ declare(strict_types=1);
  * file that was distributed with this source code.
  */
 
-namespace FreeDSx\LdapCli\User;
+namespace FreeDSx\LdapCli\Entry\User;
 
 use FreeDSx\Ldap\Entry\Attribute;
 use FreeDSx\Ldap\Entry\Rdn;
@@ -25,7 +25,7 @@ use function in_array;
 use function strtolower;
 
 /**
- * A user to add, before it is known where.
+ * A user to create, before it is known where.
  *
  * @internal
  *

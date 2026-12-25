@@ -30,7 +30,7 @@ final class ProfileTest extends TestCase
     private const UNREACHABLE = 'ldaps://127.0.0.1:1';
 
     private const ENTRY = [
-        'entry:add',
+        'entry:create',
         TestServer::BASE_DN,
         'objectClass=domain',
     ];
@@ -131,7 +131,7 @@ final class ProfileTest extends TestCase
         );
     }
 
-    public function test_it_should_add_an_entry_with_only_the_default_profile(): void
+    public function test_it_should_create_an_entry_with_only_the_default_profile(): void
     {
         if (PHP_OS_FAMILY === 'Windows') {
             self::markTestSkipped('The server does not run on Windows.');

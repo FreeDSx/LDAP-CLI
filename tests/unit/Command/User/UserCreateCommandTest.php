@@ -18,7 +18,7 @@ use FreeDSx\Ldap\Operation\LdapResult;
 use FreeDSx\Ldap\Operation\Response\SearchResponse;
 use FreeDSx\Ldap\Operation\ResultCode;
 use FreeDSx\Ldap\Protocol\LdapMessageResponse;
-use FreeDSx\LdapCli\Command\User\UserAddCommand;
+use FreeDSx\LdapCli\Command\User\UserCreateCommand;
 use FreeDSx\LdapCli\Connection\ClientFactory;
 use FreeDSx\LdapCli\Connection\Server\ServerConnector;
 use FreeDSx\LdapCli\Connection\Settings\BindPasswordReader;
@@ -31,17 +31,17 @@ use FreeDSx\LdapCli\Directory\LayoutOptions;
 use FreeDSx\LdapCli\Entry\AttributeArguments;
 use FreeDSx\LdapCli\Entry\EntryAdder;
 use FreeDSx\LdapCli\Entry\EntryFinder;
+use FreeDSx\LdapCli\Entry\User\UserCreator;
 use FreeDSx\LdapCli\Exception\InvalidInputException;
 use FreeDSx\LdapCli\Password\NewPasswordReader;
 use FreeDSx\LdapCli\Password\PasswordPromptInterface;
 use FreeDSx\LdapCli\Profile\ProfileStore;
-use FreeDSx\LdapCli\User\UserAdder;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Console\Tester\CommandTester;
 
-final class UserAddCommandTest extends TestCase
+final class UserCreateCommandTest extends TestCase
 {
     private const LOCATION = [
         '--base-dn' => 'dc=example,dc=com',
@@ -59,7 +59,7 @@ final class UserAddCommandTest extends TestCase
         $prompt
             ->expects(self::never())
             ->method('ask');
-        $this->tester = new CommandTester(new UserAddCommand(
+        $this->tester = new CommandTester(new UserCreateCommand(
             new SettingsReader(
                 new OptionSource(),
                 new EnvironmentSource([EnvironmentSource::URI => 'ldap://ldap.example.com']),
@@ -71,14 +71,14 @@ final class UserAddCommandTest extends TestCase
             new LayoutOptions(),
             new AttributeArguments(),
             new NewPasswordReader($prompt),
-            new UserAdder(
+            new UserCreator(
                 new EntryFinder(),
                 new EntryAdder(),
             ),
         ));
     }
 
-    public function test_it_should_print_the_added_dn_on_one_line(): void
+    public function test_it_should_print_the_created_dn_on_one_line(): void
     {
         $client = $this->createMock(LdapClient::class);
         $client
@@ -91,14 +91,14 @@ final class UserAddCommandTest extends TestCase
             ->method('create')
             ->willReturn($client);
 
-        $this->add([
+        $this->create([
             '--base-dn' => 'dc=example,dc=com',
-            '--users-path' => "ou=staff\nAdded uid=bob",
+            '--users-path' => "ou=staff\nCreated uid=bob",
             '--no-password' => true,
         ]);
 
         self::assertSame(
-            "Added uid=amy,ou=staff\\0AAdded uid=bob,dc=example,dc=com\n",
+            "Created uid=amy,ou=staff\\0ACreated uid=bob,dc=example,dc=com\n",
             $this->tester->getDisplay(normalize: true),
         );
     }
@@ -117,7 +117,7 @@ final class UserAddCommandTest extends TestCase
         $this->expectException(InvalidInputException::class);
         $this->expectExceptionMessage($message);
 
-        $this->add($options);
+        $this->create($options);
     }
 
     /**
@@ -173,7 +173,7 @@ final class UserAddCommandTest extends TestCase
     /**
      * @param array<string, string|true|list<string>> $options
      */
-    private function add(array $options): void
+    private function create(array $options): void
     {
         $this->tester->execute($options + [
             'username' => 'amy',

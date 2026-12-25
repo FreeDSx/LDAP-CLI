@@ -11,10 +11,10 @@ declare(strict_types=1);
  * file that was distributed with this source code.
  */
 
-namespace Tests\Unit\FreeDSx\LdapCli\User;
+namespace Tests\Unit\FreeDSx\LdapCli\Entry\User;
 
+use FreeDSx\LdapCli\Entry\User\UserReference;
 use FreeDSx\LdapCli\Exception\InvalidInputException;
-use FreeDSx\LdapCli\User\UserReference;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 

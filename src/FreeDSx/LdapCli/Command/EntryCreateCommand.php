@@ -34,7 +34,7 @@ use function is_string;
 use function sprintf;
 
 /**
- * Adds one entry from arguments, or many from LDIF.
+ * Creates one entry from arguments, or many from LDIF.
  *
  * @internal
  *
@@ -42,11 +42,11 @@ use function sprintf;
  */
 #[AsCommand(
     name: self::NAME,
-    description: 'Add entries from arguments or LDIF',
+    description: 'Create entries from arguments or LDIF',
 )]
-class EntryAddCommand extends ServerCommand
+class EntryCreateCommand extends ServerCommand
 {
-    public const NAME = 'entry:add';
+    public const NAME = 'entry:create';
 
     private const DN = 'dn';
 
@@ -76,7 +76,7 @@ class EntryAddCommand extends ServerCommand
             ->addArgument(
                 self::DN,
                 InputArgument::OPTIONAL,
-                'DN of the entry to add',
+                'DN of the entry to create',
             )
             ->addArgument(
                 self::ATTRIBUTES,
@@ -86,7 +86,7 @@ class EntryAddCommand extends ServerCommand
             ->addOption(
                 self::LDIF,
                 mode: InputOption::VALUE_REQUIRED,
-                description: 'LDIF file to add instead, or --ldif=- for standard input',
+                description: 'LDIF file to read instead, or --ldif=- for standard input',
             )
             ->addUsage('--uri ldaps://ldap.example.com ou=people,dc=example,dc=com objectClass=organizationalUnit')
             ->addUsage('--uri ldaps://ldap.example.com --ldif people.ldif');
@@ -126,7 +126,7 @@ class EntryAddCommand extends ServerCommand
         foreach ($added as $entry) {
             $output->writeln(
                 sprintf(
-                    'Added %s',
+                    'Created %s',
                     PrintableText::escape($entry->dn()),
                 ),
                 OutputInterface::OUTPUT_RAW,

@@ -21,7 +21,7 @@ use Tests\Support\FreeDSx\LdapCli\TestServer;
 
 use const PHP_OS_FAMILY;
 
-final class EntryAddTest extends TestCase
+final class EntryCreateTest extends TestCase
 {
     private const BASE = [
         'dc=example,dc=com',
@@ -62,9 +62,9 @@ final class EntryAddTest extends TestCase
         }
     }
 
-    public function test_it_should_add_an_entry_from_arguments(): void
+    public function test_it_should_create_an_entry_from_arguments(): void
     {
-        $process = $this->add([
+        $process = $this->create([
             ...self::BASE,
             'description=One',
             'description=Two = 2',
@@ -75,7 +75,7 @@ final class EntryAddTest extends TestCase
             $process->getErrorOutput(),
         );
         self::assertSame(
-            "Added dc=example,dc=com\n",
+            "Created dc=example,dc=com\n",
             $process->getOutput(),
         );
         self::assertSame(
@@ -96,7 +96,7 @@ final class EntryAddTest extends TestCase
 
     public function test_it_should_stop_at_the_first_refusal_in_ldif_from_standard_input(): void
     {
-        $process = $this->add(
+        $process = $this->create(
             ['--ldif=-'],
             input: self::LDIF,
         );
@@ -106,11 +106,11 @@ final class EntryAddTest extends TestCase
             $process->getExitCode(),
         );
         self::assertSame(
-            "Added dc=example,dc=com\n",
+            "Created dc=example,dc=com\n",
             $process->getOutput(),
         );
         self::assertStringContainsString(
-            'cn=amy,ou=missing,dc=example,dc=com was not added (LDIF line 5): noSuchObject (32)',
+            'cn=amy,ou=missing,dc=example,dc=com was not created (LDIF line 5): noSuchObject (32)',
             $process->getErrorOutput(),
         );
         self::assertNull($this->server->find('ou=people,dc=example,dc=com'));
@@ -118,8 +118,8 @@ final class EntryAddTest extends TestCase
 
     public function test_it_should_exit_one_for_an_entry_that_exists(): void
     {
-        $this->add(self::BASE);
-        $process = $this->add(self::BASE);
+        $this->create(self::BASE);
+        $process = $this->create(self::BASE);
 
         self::assertSame(
             1,
@@ -133,7 +133,7 @@ final class EntryAddTest extends TestCase
 
     public function test_it_should_never_print_a_wrong_password(): void
     {
-        $process = $this->add(
+        $process = $this->create(
             [
                 ...self::BASE,
                 '-vvv',
@@ -161,10 +161,10 @@ final class EntryAddTest extends TestCase
             self::markTestSkipped('No terminal can be opened.');
         }
 
-        $this->add(self::BASE);
+        $this->create(self::BASE);
         $process = CliProcess::runOnTerminal(
             [
-                'entry:add',
+                'entry:create',
                 self::AMY,
                 'objectClass=person',
                 'sn=Lee',
@@ -178,12 +178,12 @@ final class EntryAddTest extends TestCase
         );
 
         self::assertStringContainsString(
-            'Added ' . self::AMY,
+            'Created ' . self::AMY,
             $process->getOutput(),
         );
         self::assertStringContainsString(
             'insufficientAccessRights (50)',
-            $this->add(
+            $this->create(
                 [
                     'ou=people,dc=example,dc=com',
                     'objectClass=organizationalUnit',
@@ -197,7 +197,7 @@ final class EntryAddTest extends TestCase
     /**
      * @param list<string> $arguments
      */
-    private function add(
+    private function create(
         array $arguments,
         string $input = '',
         string $password = TestServer::MANAGER_PASSWORD,
@@ -205,7 +205,7 @@ final class EntryAddTest extends TestCase
     ): Process {
         return CliProcess::run(
             [
-                'entry:add',
+                'entry:create',
                 ...$arguments,
             ],
             [

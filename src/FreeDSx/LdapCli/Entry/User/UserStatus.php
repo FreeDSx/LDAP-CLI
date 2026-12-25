@@ -11,7 +11,7 @@ declare(strict_types=1);
  * file that was distributed with this source code.
  */
 
-namespace FreeDSx\LdapCli\User;
+namespace FreeDSx\LdapCli\Entry\User;
 
 /**
  * What stands between a user and a normal login, as far as it can be read.
