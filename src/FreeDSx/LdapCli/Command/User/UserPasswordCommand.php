@@ -18,8 +18,10 @@ use FreeDSx\LdapCli\Command\ServerCommand;
 use FreeDSx\LdapCli\Connection\Server\ServerConnector;
 use FreeDSx\LdapCli\Connection\Settings\SettingsReader;
 use FreeDSx\LdapCli\Directory\LayoutOptions;
-use FreeDSx\LdapCli\Entry\User\UserReader;
-use FreeDSx\LdapCli\Entry\User\UserReference;
+use FreeDSx\LdapCli\Entry\EntryKind;
+use FreeDSx\LdapCli\Entry\EntryReference;
+use FreeDSx\LdapCli\Entry\EntryResolver;
+use FreeDSx\LdapCli\Entry\User\UserStatus;
 use FreeDSx\LdapCli\Exception\InvalidInputException;
 use FreeDSx\LdapCli\Exception\RuntimeException;
 use FreeDSx\LdapCli\Output\ErrorOutput;
@@ -59,7 +61,7 @@ class UserPasswordCommand extends ServerCommand
         SettingsReader $settings,
         ServerConnector $connector,
         private readonly LayoutOptions $layout,
-        private readonly UserReader $users,
+        private readonly EntryResolver $entries,
         private readonly NewPasswordReader $passwords,
         private readonly PasswordChanger $changer,
     ) {
@@ -101,7 +103,10 @@ class UserPasswordCommand extends ServerCommand
     ): int {
         /** @var string $text */
         $text = $input->getArgument(self::USER);
-        $user = UserReference::parse($text);
+        $user = EntryReference::parse(
+            EntryKind::User,
+            $text,
+        );
         $password = $this->passwordFromFile($input);
         $isAsked = $password === null
             && $input->getOption(self::GENERATE) !== true;
@@ -119,9 +124,9 @@ class UserPasswordCommand extends ServerCommand
             $input,
             $connection->layout,
         );
-        $this->users->assertCanFind(
-            $user,
+        $this->entries->assertCanFind(
             $layout,
+            $user,
         );
         $this->assertMayCarryPasswords($connection);
 
@@ -130,7 +135,7 @@ class UserPasswordCommand extends ServerCommand
             $input,
             $output,
         ));
-        $dn = $this->users->find(
+        $dn = $this->entries->find(
             $client,
             $user,
             $layout,
@@ -236,7 +241,7 @@ class UserPasswordCommand extends ServerCommand
         string $dn,
         OutputInterface $output,
     ): void {
-        $status = $this->users->status(
+        $status = UserStatus::read(
             $client,
             $dn,
         );

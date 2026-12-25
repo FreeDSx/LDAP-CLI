@@ -11,7 +11,7 @@ declare(strict_types=1);
  * file that was distributed with this source code.
  */
 
-namespace FreeDSx\LdapCli\Entry\User;
+namespace FreeDSx\LdapCli\Entry;
 
 use FreeDSx\Ldap\Entry\Attribute;
 use FreeDSx\Ldap\Entry\Dn;
@@ -22,57 +22,78 @@ use function explode;
 use function str_contains;
 
 /**
- * Which user is meant, by DN or by a value to search for.
+ * Which entry is meant, by DN or by a value to search for.
  *
  * @internal
  *
  * @author Chad Sikorra <Chad.Sikorra@gmail.com>
  */
-readonly class UserReference
+readonly class EntryReference
 {
     private function __construct(
+        public EntryKind $kind,
         public ?string $dn,
         public string $attribute = '',
         public string $value = '',
     ) {}
 
     /**
-     * Reads a full DN, "name=value" or a username.
+     * Reads a full DN, "name=value" or a name.
      *
      * @throws InvalidInputException
      */
-    public static function parse(string $text): self
-    {
+    public static function parse(
+        EntryKind $kind,
+        string $text,
+    ): self {
         if ($text === '') {
-            throw new InvalidInputException('The user is empty.');
+            throw new InvalidInputException("The $kind->value is empty.");
         }
-        // A DN with a single part looks the same as a name and value, and no user is at the top of a directory.
+        // A DN with a single part looks the same as a name and value, and none of these are at the top of a directory.
         if (Dn::isValid($text) && count(new Dn($text)) > 1) {
-            return new self($text);
+            return new self(
+                $kind,
+                $text,
+            );
         }
         if (!str_contains($text, '=')) {
             return new self(
+                $kind,
                 null,
-                'uid',
+                $kind->nameAttribute(),
                 $text,
             );
         }
 
-        return self::fromPair($text);
+        return self::fromPair(
+            $kind,
+            $text,
+        );
     }
 
-    private static function fromPair(string $text): self
+    /**
+     * The value to search for, as "name=value".
+     */
+    public function searched(): string
     {
+        return "$this->attribute=$this->value";
+    }
+
+    private static function fromPair(
+        EntryKind $kind,
+        string $text,
+    ): self {
         [$attribute, $value] = explode(
             '=',
             $text,
             2,
         );
         if ($value === '' || !Attribute::isValidDescription($attribute)) {
-            throw new InvalidInputException('Give the user as a username, name=value or a full DN.');
+            throw new InvalidInputException("Give the $kind->value by name, as attribute=value or as a full DN.");
         }
 
         return new self(
+            $kind,
             null,
             $attribute,
             $value,

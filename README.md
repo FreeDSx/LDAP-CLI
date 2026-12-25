@@ -153,6 +153,35 @@ This creates `cn=developers,ou=groups,dc=example,dc=com` as a `groupOfNames` wit
 Save `--base-dn` and `--groups-path` in a [profile](#profileset-profilelist-and-profileremove) to leave them out. The
 groups path is relative to the base DN, and has to exist.
 
+## group:members:add and group:members:remove
+
+Change who is a member of a group. Give the group first, and then the members:
+
+```bash
+bin/freedsx-ldap group:members:add developers amy bob
+bin/freedsx-ldap group:members:remove developers bob
+```
+
+Give the group by name, as an attribute and value, or as a full DN. It has to be a `groupOfNames`. Give members in the
+same ways as for [user:password](#userpassword). A group can be a member of another group:
+
+```bash
+bin/freedsx-ldap group:members:add developers mail=amy@example.com cn=contractors
+```
+
+Use `--members-file` for many members at once, with one on each line, by file or from standard input:
+
+```bash
+bin/freedsx-ldap group:members:add developers --members-file members.txt
+cat members.txt | bin/freedsx-ldap group:members:add developers --members-file=-
+```
+
+All of the members are looked up first. If any of them does not exist, or more than one entry matches, you are told which
+and nothing is changed. You are also told who was already a member, or was not one.
+
+The members are sent to the server as one change, which has to fit in the largest request it accepts. By default that is
+enough for tens of thousands of members. Split a longer file into several.
+
 ## profile:set, profile:list and profile:remove
 
 Save the connection settings for a server under a name:

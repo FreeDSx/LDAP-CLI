@@ -24,15 +24,17 @@ use FreeDSx\Ldap\Exception\ReferralException;
 use FreeDSx\Ldap\LdapUrl;
 use FreeDSx\LdapCli\Connection\Server\ServerUri;
 use FreeDSx\LdapCli\Entry\NewEntry;
-use FreeDSx\LdapCli\Exception\AccountChangeFailedException;
 use FreeDSx\LdapCli\Exception\AddFailedException;
-use FreeDSx\LdapCli\Exception\AmbiguousUserException;
+use FreeDSx\LdapCli\Exception\AmbiguousEntryException;
 use FreeDSx\LdapCli\Exception\CliExceptionInterface;
 use FreeDSx\LdapCli\Exception\ConnectFailedException;
+use FreeDSx\LdapCli\Exception\EntryChangeFailedException;
+use FreeDSx\LdapCli\Exception\EntryNotFoundException;
 use FreeDSx\LdapCli\Exception\IdentityFailedException;
 use FreeDSx\LdapCli\Exception\InvalidInputException;
 use FreeDSx\LdapCli\Exception\PasswordChangeFailedException;
 use FreeDSx\LdapCli\Exception\SearchFailedException;
+use FreeDSx\LdapCli\Exception\UnresolvedEntriesException;
 use FreeDSx\LdapCli\Output\FailureReporter;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -177,7 +179,7 @@ final class FailureReporterTest extends TestCase
             ['cn=amy,dc=example,dc=com was not created: constraintViolation (19): Refused.'],
         ];
         yield 'a refused account change' => [
-            new AccountChangeFailedException(
+            new EntryChangeFailedException(
                 'cn=amy,dc=example,dc=com',
                 'disabled',
                 new OperationException(
@@ -188,7 +190,7 @@ final class FailureReporterTest extends TestCase
             ['cn=amy,dc=example,dc=com was not disabled: insufficientAccessRights (50): Access denied.'],
         ];
         yield 'a connection lost during an account change' => [
-            new AccountChangeFailedException(
+            new EntryChangeFailedException(
                 'cn=amy,dc=example,dc=com',
                 'unlocked',
                 new ConnectionException('The connection was lost.'),
@@ -213,7 +215,7 @@ final class FailureReporterTest extends TestCase
             ['The password of cn=amy,dc=example,dc=com may or may not have been changed: The connection was lost.'],
         ];
         yield 'two users' => [
-            new AmbiguousUserException(
+            new AmbiguousEntryException(
                 'cn=Amy',
                 [
                     'uid=a,dc=example,dc=com',
@@ -228,7 +230,7 @@ final class FailureReporterTest extends TestCase
             ],
         ];
         yield 'more users than are listed' => [
-            new AmbiguousUserException(
+            new AmbiguousEntryException(
                 'cn=Amy',
                 [
                     'uid=a',
@@ -248,6 +250,26 @@ final class FailureReporterTest extends TestCase
                 '  uid=e',
                 '  and more',
                 'Give the full DN of the one you want.',
+            ],
+        ];
+        yield 'several entries that cannot be used' => [
+            new UnresolvedEntriesException([
+                new EntryNotFoundException('No entry has uid=cat.'),
+                new AmbiguousEntryException(
+                    'cn=Amy',
+                    [
+                        'uid=a',
+                        'uid=b',
+                    ],
+                ),
+            ]),
+            [
+                'No entry has uid=cat.',
+                'More than one entry has cn=Amy:',
+                '  uid=a',
+                '  uid=b',
+                'Give the full DN of the one you want.',
+                'Nothing was changed.',
             ],
         ];
         yield 'a connection lost while asking who is logged in' => [

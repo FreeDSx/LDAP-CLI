@@ -18,9 +18,10 @@ use FreeDSx\LdapCli\Command\ServerCommand;
 use FreeDSx\LdapCli\Connection\Server\ServerConnector;
 use FreeDSx\LdapCli\Connection\Settings\SettingsReader;
 use FreeDSx\LdapCli\Directory\LayoutOptions;
+use FreeDSx\LdapCli\Entry\EntryKind;
+use FreeDSx\LdapCli\Entry\EntryReference;
+use FreeDSx\LdapCli\Entry\EntryResolver;
 use FreeDSx\LdapCli\Entry\User\AccountChanger;
-use FreeDSx\LdapCli\Entry\User\UserReader;
-use FreeDSx\LdapCli\Entry\User\UserReference;
 use FreeDSx\LdapCli\Exception\RuntimeException;
 use FreeDSx\LdapCli\Output\PrintableText;
 use Symfony\Component\Console\Command\Command;
@@ -43,7 +44,7 @@ abstract class UserStateCommand extends ServerCommand
         SettingsReader $settings,
         ServerConnector $connector,
         private readonly LayoutOptions $layout,
-        private readonly UserReader $users,
+        private readonly EntryResolver $entries,
         protected readonly AccountChanger $accounts,
     ) {
         parent::__construct(
@@ -84,7 +85,10 @@ abstract class UserStateCommand extends ServerCommand
     ): int {
         /** @var string $text */
         $text = $input->getArgument(self::USER);
-        $user = UserReference::parse($text);
+        $user = EntryReference::parse(
+            EntryKind::User,
+            $text,
+        );
         $connection = $this->resolveConnection(
             $input,
             $output,
@@ -93,9 +97,9 @@ abstract class UserStateCommand extends ServerCommand
             $input,
             $connection->layout,
         );
-        $this->users->assertCanFind(
-            $user,
+        $this->entries->assertCanFind(
             $layout,
+            $user,
         );
 
         $client = $this->connect($this->readBindPassword(
@@ -105,7 +109,7 @@ abstract class UserStateCommand extends ServerCommand
         ));
         $message = $this->change(
             $client,
-            $this->users->find(
+            $this->entries->find(
                 $client,
                 $user,
                 $layout,

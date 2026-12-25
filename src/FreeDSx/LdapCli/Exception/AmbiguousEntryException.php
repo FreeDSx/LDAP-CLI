@@ -14,13 +14,13 @@ declare(strict_types=1);
 namespace FreeDSx\LdapCli\Exception;
 
 /**
- * More than one entry holds the value given for a user.
+ * More than one entry holds the value that was to name a single one.
  *
  * @internal
  *
  * @author Chad Sikorra <Chad.Sikorra@gmail.com>
  */
-class AmbiguousUserException extends RuntimeException
+class AmbiguousEntryException extends RuntimeException
 {
     /**
      * @param list<string> $dns

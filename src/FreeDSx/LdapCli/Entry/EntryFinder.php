@@ -20,8 +20,10 @@ use FreeDSx\Ldap\Operation\Request\SearchRequest;
 use FreeDSx\Ldap\Operation\Response\SearchResponse;
 use FreeDSx\Ldap\Operation\ResultCode;
 use FreeDSx\Ldap\Operations;
+use FreeDSx\Ldap\Search\Filter\FilterInterface;
 use FreeDSx\Ldap\Search\Filters;
 use FreeDSx\Ldap\Search\Result\EntryResult;
+use FreeDSx\LdapCli\Exception\EntryNotFoundException;
 use FreeDSx\LdapCli\Exception\IncompleteSearchException;
 use FreeDSx\LdapCli\Exception\RuntimeException;
 use FreeDSx\LdapCli\Exception\SearchFailedException;
@@ -48,6 +50,8 @@ class EntryFinder
     private const NO_ATTRIBUTES = '1.1';
 
     /**
+     * @param string|null $objectClass leaves out the entries that do not have it
+     *
      * @return list<string> the DNs found
      *
      * @throws RuntimeException
@@ -57,12 +61,14 @@ class EntryFinder
         string $baseDn,
         string $attribute,
         string $value,
+        ?string $objectClass = null,
     ): array {
         $found = [];
         $request = Operations::search(
-            Filters::equal(
+            $this->filter(
                 $attribute,
                 $value,
+                $objectClass,
             ),
             self::NO_ATTRIBUTES,
         );
@@ -99,6 +105,75 @@ class EntryFinder
         );
 
         return $found;
+    }
+
+    /**
+     * Returns the DN as the server writes it, as only the server knows every name of an attribute.
+     *
+     * @throws RuntimeException
+     */
+    public function findByDn(
+        LdapClient $client,
+        string $dn,
+    ): string {
+        try {
+            $response = $this->send(
+                $client,
+                Operations::read(
+                    $dn,
+                    self::NO_ATTRIBUTES,
+                ),
+            );
+        } catch (Throwable $e) {
+            if ($this->isCode($e, ResultCode::NO_SUCH_OBJECT)) {
+                $this->failMissing($dn);
+            }
+
+            throw new SearchFailedException(
+                $dn,
+                $e,
+            );
+        }
+        $this->assertComplete(
+            $response,
+            $dn,
+            [],
+        );
+
+        $entry = $response
+            ->getEntries()
+            ->first() ?? $this->failMissing($dn);
+
+        return $entry
+            ->getDn()
+            ->toString();
+    }
+
+    private function failMissing(string $dn): never
+    {
+        throw new EntryNotFoundException("$dn does not exist, or you cannot read it.");
+    }
+
+    private function filter(
+        string $attribute,
+        string $value,
+        ?string $objectClass,
+    ): FilterInterface {
+        $filter = Filters::equal(
+            $attribute,
+            $value,
+        );
+        if ($objectClass === null) {
+            return $filter;
+        }
+
+        return Filters::and(
+            Filters::equal(
+                'objectClass',
+                $objectClass,
+            ),
+            $filter,
+        );
     }
 
     private function send(

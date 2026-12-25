@@ -20,14 +20,15 @@ use FreeDSx\Ldap\Exception\OperationException;
 use FreeDSx\Ldap\Exception\ReferralException;
 use FreeDSx\Ldap\Operation\ResultCode;
 use FreeDSx\LdapCli\Entry\EntryFinder;
-use FreeDSx\LdapCli\Exception\AccountChangeFailedException;
 use FreeDSx\LdapCli\Exception\AddFailedException;
-use FreeDSx\LdapCli\Exception\AmbiguousUserException;
+use FreeDSx\LdapCli\Exception\AmbiguousEntryException;
 use FreeDSx\LdapCli\Exception\CliExceptionInterface;
 use FreeDSx\LdapCli\Exception\ConnectFailedException;
+use FreeDSx\LdapCli\Exception\EntryChangeFailedException;
 use FreeDSx\LdapCli\Exception\IdentityFailedException;
 use FreeDSx\LdapCli\Exception\PasswordChangeFailedException;
 use FreeDSx\LdapCli\Exception\SearchFailedException;
+use FreeDSx\LdapCli\Exception\UnresolvedEntriesException;
 use Symfony\Component\Console\Output\OutputInterface;
 use Throwable;
 
@@ -60,27 +61,34 @@ class FailureReporter
         CliExceptionInterface $failure,
         OutputInterface $output,
     ): void {
-        $lines = match (true) {
+        foreach ($this->lines($failure) as $line) {
+            $output->writeln(
+                PrintableText::escape($line),
+                OutputInterface::OUTPUT_RAW | OutputInterface::VERBOSITY_QUIET,
+            );
+        }
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function lines(CliExceptionInterface $failure): array
+    {
+        return match (true) {
             $failure instanceof ConnectFailedException => $this->connectFailure($failure),
             $failure instanceof AddFailedException => $this->addFailure($failure),
             $failure instanceof PasswordChangeFailedException => $this->passwordChangeFailure($failure),
-            $failure instanceof AccountChangeFailedException => $this->accountChangeFailure($failure),
+            $failure instanceof EntryChangeFailedException => $this->entryChangeFailure($failure),
             $failure instanceof IdentityFailedException => [
                 "The server did not say which account you are logged in as: {$this->reason($failure->reason)}",
             ],
             $failure instanceof SearchFailedException => [
                 "Searching $failure->baseDn failed: {$this->reason($failure->reason)}",
             ],
-            $failure instanceof AmbiguousUserException => $this->ambiguousUser($failure),
+            $failure instanceof AmbiguousEntryException => $this->ambiguousEntry($failure),
+            $failure instanceof UnresolvedEntriesException => $this->unresolvedEntries($failure),
             default => [$failure->getMessage()],
         };
-
-        foreach ($lines as $line) {
-            $output->writeln(
-                PrintableText::escape($line),
-                OutputInterface::OUTPUT_RAW | OutputInterface::VERBOSITY_QUIET,
-            );
-        }
     }
 
     /**
@@ -167,7 +175,7 @@ class FailureReporter
     /**
      * @return list<string>
      */
-    private function accountChangeFailure(AccountChangeFailedException $failure): array
+    private function entryChangeFailure(EntryChangeFailedException $failure): array
     {
         return [
             sprintf(
@@ -184,7 +192,7 @@ class FailureReporter
     /**
      * @return list<string>
      */
-    private function ambiguousUser(AmbiguousUserException $failure): array
+    private function ambiguousEntry(AmbiguousEntryException $failure): array
     {
         $shown = array_slice(
             $failure->dns,
@@ -200,6 +208,25 @@ class FailureReporter
             ),
             ...($shown === $failure->dns ? [] : ['  and more']),
             'Give the full DN of the one you want.',
+        ];
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function unresolvedEntries(UnresolvedEntriesException $failure): array
+    {
+        $lines = [];
+        foreach ($failure->failures as $unresolved) {
+            $lines = [
+                ...$lines,
+                ...$this->lines($unresolved),
+            ];
+        }
+
+        return [
+            ...$lines,
+            'Nothing was changed.',
         ];
     }
 

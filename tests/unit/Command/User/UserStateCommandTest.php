@@ -31,8 +31,8 @@ use FreeDSx\LdapCli\Connection\Settings\Source\ProfileSource;
 use FreeDSx\LdapCli\Directory\DirectoryLayout;
 use FreeDSx\LdapCli\Directory\LayoutOptions;
 use FreeDSx\LdapCli\Entry\EntryFinder;
+use FreeDSx\LdapCli\Entry\EntryResolver;
 use FreeDSx\LdapCli\Entry\User\AccountChanger;
-use FreeDSx\LdapCli\Entry\User\UserReader;
 use FreeDSx\LdapCli\Exception\InvalidInputException;
 use FreeDSx\LdapCli\Password\PasswordPromptInterface;
 use FreeDSx\LdapCli\Profile\Profile;
@@ -229,7 +229,7 @@ final class UserStateCommandTest extends TestCase
             ),
             new ServerConnector($this->clients),
             new LayoutOptions(),
-            new UserReader($this->finder),
+            new EntryResolver($this->finder),
             $this->accounts,
         ));
     }

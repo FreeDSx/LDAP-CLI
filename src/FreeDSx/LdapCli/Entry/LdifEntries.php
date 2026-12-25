@@ -38,7 +38,7 @@ class LdifEntries
      */
     public function fromFile(string $file): array
     {
-        return $this->fromString(FileReader::readText(
+        return $this->fromString(FileReader::readTextOrInput(
             $file,
             'LDIF',
         ));

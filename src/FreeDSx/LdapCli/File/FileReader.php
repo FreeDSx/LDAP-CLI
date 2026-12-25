@@ -31,6 +31,8 @@ use function substr;
  */
 class FileReader
 {
+    private const STANDARD_INPUT = '-';
+
     private const UTF8_MARK = "\u{FEFF}";
 
     private const UTF16_MARKS = [
@@ -80,6 +82,23 @@ class FileReader
                 strlen(self::UTF8_MARK),
             )
             : $text;
+    }
+
+    /**
+     * Reads standard input when the path is "-".
+     *
+     * @throws InvalidInputException
+     */
+    public static function readTextOrInput(
+        string $path,
+        string $description,
+    ): string {
+        return self::readText(
+            $path === self::STANDARD_INPUT
+                ? 'php://stdin'
+                : $path,
+            $description,
+        );
     }
 
     /**

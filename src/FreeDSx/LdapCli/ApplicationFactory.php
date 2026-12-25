@@ -16,6 +16,9 @@ namespace FreeDSx\LdapCli;
 use Composer\InstalledVersions;
 use FreeDSx\LdapCli\Command\EntryCreateCommand;
 use FreeDSx\LdapCli\Command\Group\GroupCreateCommand;
+use FreeDSx\LdapCli\Command\Group\GroupMembersAddCommand;
+use FreeDSx\LdapCli\Command\Group\GroupMembersCommand;
+use FreeDSx\LdapCli\Command\Group\GroupMembersRemoveCommand;
 use FreeDSx\LdapCli\Command\Profile\ProfileListCommand;
 use FreeDSx\LdapCli\Command\Profile\ProfileRemoveCommand;
 use FreeDSx\LdapCli\Command\Profile\ProfileSetCommand;
@@ -38,10 +41,12 @@ use FreeDSx\LdapCli\Entry\AttributeArguments;
 use FreeDSx\LdapCli\Entry\EntryAdder;
 use FreeDSx\LdapCli\Entry\EntryFinder;
 use FreeDSx\LdapCli\Entry\EntryPlacer;
+use FreeDSx\LdapCli\Entry\EntryResolver;
+use FreeDSx\LdapCli\Entry\Group\MemberChanger;
+use FreeDSx\LdapCli\Entry\Group\MemberReader;
 use FreeDSx\LdapCli\Entry\LdifEntries;
 use FreeDSx\LdapCli\Entry\User\AccountChanger;
 use FreeDSx\LdapCli\Entry\User\UserCreator;
-use FreeDSx\LdapCli\Entry\User\UserReader;
 use FreeDSx\LdapCli\File\PathTrust;
 use FreeDSx\LdapCli\Output\FailureReporter;
 use FreeDSx\LdapCli\Password\ConsolePasswordPrompt;
@@ -81,6 +86,12 @@ class ApplicationFactory
         $application->setCommandLoader(new FactoryCommandLoader([
             EntryCreateCommand::NAME => $this->makeEntryCreateCommand(...),
             GroupCreateCommand::NAME => $this->makeGroupCreateCommand(...),
+            GroupMembersAddCommand::NAME => fn(): GroupMembersCommand => $this->makeGroupMembersCommand(
+                GroupMembersAddCommand::class,
+            ),
+            GroupMembersRemoveCommand::NAME => fn(): GroupMembersCommand => $this->makeGroupMembersCommand(
+                GroupMembersRemoveCommand::class,
+            ),
             ProfileListCommand::NAME => fn(): ProfileListCommand => new ProfileListCommand(
                 $this->makeProfileStore(),
                 new ProfileFormat(),
@@ -129,6 +140,21 @@ class ApplicationFactory
         );
     }
 
+    /**
+     * @param class-string<GroupMembersCommand> $command
+     */
+    private function makeGroupMembersCommand(string $command): GroupMembersCommand
+    {
+        return new $command(
+            $this->makeSettingsReader(new ConsolePasswordPrompt(new QuestionHelper())),
+            new ServerConnector(new ClientFactory()),
+            new LayoutOptions(),
+            new MemberReader(),
+            new EntryResolver(new EntryFinder()),
+            new MemberChanger(),
+        );
+    }
+
     private function makeUserCreateCommand(): UserCreateCommand
     {
         $prompt = new ConsolePasswordPrompt(new QuestionHelper());
@@ -154,7 +180,7 @@ class ApplicationFactory
             $this->makeSettingsReader($prompt),
             new ServerConnector(new ClientFactory()),
             new LayoutOptions(),
-            new UserReader(new EntryFinder()),
+            new EntryResolver(new EntryFinder()),
             new NewPasswordReader($prompt),
             new PasswordChanger(),
         );
@@ -169,7 +195,7 @@ class ApplicationFactory
             $this->makeSettingsReader(new ConsolePasswordPrompt(new QuestionHelper())),
             new ServerConnector(new ClientFactory()),
             new LayoutOptions(),
-            new UserReader(new EntryFinder()),
+            new EntryResolver(new EntryFinder()),
             new AccountChanger(),
         );
     }

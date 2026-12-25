@@ -54,8 +54,6 @@ class EntryCreateCommand extends ServerCommand
 
     private const LDIF = 'ldif';
 
-    private const STANDARD_INPUT = '-';
-
     public function __construct(
         SettingsReader $settings,
         ServerConnector $connector,
@@ -147,11 +145,7 @@ class EntryCreateCommand extends ServerCommand
             throw new InvalidInputException('Give either a DN with its attributes or --ldif.');
         }
         if (is_string($ldif)) {
-            return $this->ldif->fromFile(
-                $ldif === self::STANDARD_INPUT
-                    ? 'php://stdin'
-                    : $ldif,
-            );
+            return $this->ldif->fromFile($ldif);
         }
 
         /** @var list<string> $attributes */

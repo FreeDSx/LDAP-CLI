@@ -21,7 +21,7 @@ use FreeDSx\Ldap\LdapClient;
 use FreeDSx\Ldap\Operation\ResultCode;
 use FreeDSx\Ldap\Operations;
 use FreeDSx\LdapCli\Entry\User\AccountChanger;
-use FreeDSx\LdapCli\Exception\AccountChangeFailedException;
+use FreeDSx\LdapCli\Exception\EntryChangeFailedException;
 use FreeDSx\LdapCli\Exception\IdentityFailedException;
 use FreeDSx\LdapCli\Exception\RuntimeException;
 use FreeDSx\LdapCli\Exception\SearchFailedException;
@@ -337,7 +337,7 @@ final class AccountChangerTest extends TestCase
                 'Access denied.',
                 ResultCode::INSUFFICIENT_ACCESS_RIGHTS,
             ));
-        $this->expectException(AccountChangeFailedException::class);
+        $this->expectException(EntryChangeFailedException::class);
 
         $this->change(self::ENABLE);
     }

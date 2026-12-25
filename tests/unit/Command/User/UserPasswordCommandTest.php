@@ -29,7 +29,7 @@ use FreeDSx\LdapCli\Connection\Settings\Source\ProfileSource;
 use FreeDSx\LdapCli\Directory\DirectoryLayout;
 use FreeDSx\LdapCli\Directory\LayoutOptions;
 use FreeDSx\LdapCli\Entry\EntryFinder;
-use FreeDSx\LdapCli\Entry\User\UserReader;
+use FreeDSx\LdapCli\Entry\EntryResolver;
 use FreeDSx\LdapCli\Exception\InvalidInputException;
 use FreeDSx\LdapCli\Exception\RuntimeException;
 use FreeDSx\LdapCli\Password\NewPasswordReader;
@@ -76,7 +76,7 @@ final class UserPasswordCommandTest extends TestCase
             ),
             new ServerConnector($this->clients),
             new LayoutOptions(),
-            new UserReader($this->finder),
+            new EntryResolver($this->finder),
             new NewPasswordReader($this->prompt),
             $this->changer,
         ));

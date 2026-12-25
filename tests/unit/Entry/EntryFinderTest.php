@@ -26,10 +26,12 @@ use FreeDSx\Ldap\Operation\Response\SearchResultReference;
 use FreeDSx\Ldap\Operation\ResultCode;
 use FreeDSx\Ldap\Operations;
 use FreeDSx\Ldap\Protocol\LdapMessageResponse;
+use FreeDSx\Ldap\Search\Filter\FilterInterface;
 use FreeDSx\Ldap\Search\Filters;
 use FreeDSx\Ldap\Search\Result\EntryResult;
 use FreeDSx\Ldap\Search\Result\ReferralResult;
 use FreeDSx\LdapCli\Entry\EntryFinder;
+use FreeDSx\LdapCli\Exception\EntryNotFoundException;
 use FreeDSx\LdapCli\Exception\IncompleteSearchException;
 use FreeDSx\LdapCli\Exception\RuntimeException;
 use FreeDSx\LdapCli\Exception\SearchFailedException;
@@ -54,8 +56,11 @@ final class EntryFinderTest extends TestCase
         $this->subject = new EntryFinder();
     }
 
-    public function test_it_should_search_below_the_base_dn_for_a_limited_number_of_dns(): void
-    {
+    #[DataProvider('filterProvider')]
+    public function test_it_should_search_below_the_base_dn_for_a_limited_number_of_dns(
+        ?string $objectClass,
+        FilterInterface $filter,
+    ): void {
         $request = null;
         $this->client
             ->method('sendAndReceive')
@@ -68,20 +73,43 @@ final class EntryFinderTest extends TestCase
                 );
             });
 
-        $this->find();
+        $this->find($objectClass);
 
         self::assertEquals(
             Operations::search(
-                Filters::equal(
-                    'uid',
-                    'amy',
-                ),
+                $filter,
                 '1.1',
             )
                 ->base('dc=example,dc=com')
                 ->sizeLimit(EntryFinder::LIMIT),
             $request?->useEntryHandler(null),
         );
+    }
+
+    /**
+     * @return iterable<string, array{string|null, FilterInterface}>
+     */
+    public static function filterProvider(): iterable
+    {
+        $amy = Filters::equal(
+            'uid',
+            'amy',
+        );
+
+        yield 'any entry' => [
+            null,
+            $amy,
+        ];
+        yield 'entries of one object class' => [
+            'groupOfNames',
+            Filters::and(
+                Filters::equal(
+                    'objectClass',
+                    'groupOfNames',
+                ),
+                $amy,
+            ),
+        ];
     }
 
     /**
@@ -227,6 +255,94 @@ final class EntryFinderTest extends TestCase
         $this->find();
     }
 
+    public function test_it_should_return_a_dn_as_the_server_writes_it(): void
+    {
+        $this->client
+            ->method('sendAndReceive')
+            ->with(self::equalTo(Operations::read(
+                'userid=amy,dc=example,dc=com',
+                '1.1',
+            )))
+            ->willReturn(new LdapMessageResponse(
+                1,
+                new SearchResponse(
+                    new LdapResult(ResultCode::SUCCESS),
+                    [
+                        new EntryResult(new LdapMessageResponse(
+                            1,
+                            new SearchResultEntry(new Entry(self::AMY)),
+                        )),
+                    ],
+                ),
+            ));
+
+        self::assertSame(
+            self::AMY,
+            $this->findByDn('userid=amy,dc=example,dc=com'),
+        );
+    }
+
+    #[DataProvider('missingProvider')]
+    public function test_it_should_say_when_there_is_no_entry_with_a_dn(SearchResponse|Throwable $result): void
+    {
+        $this->answer(
+            [],
+            $result,
+        );
+        $this->expectExceptionObject(new EntryNotFoundException(
+            self::AMY . ' does not exist, or you cannot read it.',
+        ));
+
+        $this->findByDn();
+    }
+
+    /**
+     * @return iterable<string, array{SearchResponse|Throwable}>
+     */
+    public static function missingProvider(): iterable
+    {
+        yield 'no such entry' => [self::refusal(ResultCode::NO_SUCH_OBJECT)];
+        yield 'an entry that cannot be read' => [new SearchResponse(new LdapResult(ResultCode::SUCCESS))];
+    }
+
+    public function test_it_should_not_take_an_entry_the_server_refers_elsewhere_for_a_missing_one(): void
+    {
+        $this->answer(
+            [],
+            new SearchResponse(new LdapResult(
+                ResultCode::REFERRAL,
+                '',
+                '',
+                new LdapUrl('main.example.com'),
+            )),
+        );
+        $this->expectException(IncompleteSearchException::class);
+        $this->expectExceptionMessage(
+            'The search for ' . self::AMY . ' is not complete, as the server refers it to ldap://main.example.com/.',
+        );
+
+        $this->findByDn();
+    }
+
+    public function test_it_should_not_take_a_failed_connection_for_a_missing_entry(): void
+    {
+        $this->answer(
+            [],
+            new ConnectionException(),
+        );
+        $this->expectException(SearchFailedException::class);
+
+        $this->findByDn();
+    }
+
+    private function findByDn(string $dn = self::AMY): string
+    {
+        return $this->subject->findByDn(
+            $this->client,
+            $dn,
+        );
+    }
+
     /**
      * @param list<string> $dns
      */
@@ -266,13 +382,14 @@ final class EntryFinderTest extends TestCase
     /**
      * @return list<string>
      */
-    private function find(): array
+    private function find(?string $objectClass = null): array
     {
         return $this->subject->find(
             $this->client,
             'dc=example,dc=com',
             'uid',
             'amy',
+            $objectClass,
         );
     }
 }

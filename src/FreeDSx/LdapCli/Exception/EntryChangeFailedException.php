@@ -18,13 +18,13 @@ use FreeDSx\Ldap\Operation\ResultCode;
 use Throwable;
 
 /**
- * An account was not unlocked, disabled or enabled, or the server never said whether it was.
+ * An entry was not changed, or the server never said whether it was.
  *
  * @internal
  *
  * @author Chad Sikorra <Chad.Sikorra@gmail.com>
  */
-class AccountChangeFailedException extends ChangeFailedException
+class EntryChangeFailedException extends ChangeFailedException
 {
     public function __construct(
         public readonly string $dn,
@@ -32,7 +32,7 @@ class AccountChangeFailedException extends ChangeFailedException
         Throwable $reason,
     ) {
         parent::__construct(
-            'The account was not changed.',
+            'The entry was not changed.',
             $reason,
         );
     }

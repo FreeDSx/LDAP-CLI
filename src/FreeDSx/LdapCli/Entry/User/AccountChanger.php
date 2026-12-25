@@ -18,7 +18,7 @@ use FreeDSx\Ldap\Entry\Dn;
 use FreeDSx\Ldap\Entry\Entry;
 use FreeDSx\Ldap\LdapClient;
 use FreeDSx\Ldap\Operations;
-use FreeDSx\LdapCli\Exception\AccountChangeFailedException;
+use FreeDSx\LdapCli\Exception\EntryChangeFailedException;
 use FreeDSx\LdapCli\Exception\IdentityFailedException;
 use FreeDSx\LdapCli\Exception\RuntimeException;
 use FreeDSx\LdapCli\Exception\SearchFailedException;
@@ -205,7 +205,7 @@ class AccountChanger
                 ),
                 $outcome,
             );
-        } catch (AccountChangeFailedException $e) {
+        } catch (EntryChangeFailedException $e) {
             if (!$e->isValueMissing()) {
                 throw $e;
             }
@@ -234,7 +234,7 @@ class AccountChanger
                 $change,
             ));
         } catch (Throwable $e) {
-            throw new AccountChangeFailedException(
+            throw new EntryChangeFailedException(
                 $dn,
                 $outcome,
                 $e,
