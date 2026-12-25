@@ -103,7 +103,7 @@ readonly class UserReader
                 $dn,
                 [
                     PasswordPolicyOid::NAME_PWD_RESET,
-                    PasswordPolicyOid::NAME_PWD_ACCOUNT_LOCKED_TIME,
+                    AccountLock::ATTRIBUTE,
                 ],
             );
         } catch (Throwable) {
@@ -114,9 +114,7 @@ readonly class UserReader
             mustChangePassword: $entry
                 ?->get(PasswordPolicyOid::NAME_PWD_RESET)
                 ?->has('TRUE') ?? false,
-            isDisabled: $entry
-                ?->get(PasswordPolicyOid::NAME_PWD_ACCOUNT_LOCKED_TIME)
-                ?->has(PasswordPolicyOid::PERMANENT_LOCK_SENTINEL) ?? false,
+            isDisabled: AccountLock::of($entry)->isDisabled(),
         );
     }
 }

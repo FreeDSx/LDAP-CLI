@@ -116,6 +116,28 @@ read the password from a file.
 
 You are told if the user has to change the password at the next login, or cannot log in because the account is disabled.
 
+## user:unlock, user:disable and user:enable
+
+Change whether a user can log in. Give the user in the same ways as for [user:password](#userpassword):
+
+```bash
+bin/freedsx-ldap user:unlock amy
+bin/freedsx-ldap user:disable amy
+bin/freedsx-ldap user:enable amy
+```
+
+* `user:unlock` is for a user who was locked out by too many failed logins. The password stays the same.
+* `user:disable` keeps a user from logging in until `user:enable` is used. A connection the user already has can be used
+  for a few more seconds at most, and is then closed at the next request.
+
+`user:unlock` never enables a user who was disabled. You are told which of the two commands to use.
+
+Only an administrator can use these commands by default. The server can allow others to, such as a help desk, with
+`RulePresets::accountUnlock()`.
+
+A user can also be refused because of the start and end time of the account, or because it was not used for too long.
+These commands do not change that. You cannot disable the account you are logged in as.
+
 ## profile:set, profile:list and profile:remove
 
 Save the connection settings for a server under a name:

@@ -24,10 +24,12 @@ use FreeDSx\Ldap\Exception\ReferralException;
 use FreeDSx\Ldap\LdapUrl;
 use FreeDSx\LdapCli\Connection\Server\ServerUri;
 use FreeDSx\LdapCli\Entry\NewEntry;
+use FreeDSx\LdapCli\Exception\AccountChangeFailedException;
 use FreeDSx\LdapCli\Exception\AddFailedException;
 use FreeDSx\LdapCli\Exception\AmbiguousUserException;
 use FreeDSx\LdapCli\Exception\CliExceptionInterface;
 use FreeDSx\LdapCli\Exception\ConnectFailedException;
+use FreeDSx\LdapCli\Exception\IdentityFailedException;
 use FreeDSx\LdapCli\Exception\InvalidInputException;
 use FreeDSx\LdapCli\Exception\PasswordChangeFailedException;
 use FreeDSx\LdapCli\Exception\SearchFailedException;
@@ -174,6 +176,25 @@ final class FailureReporterTest extends TestCase
             ),
             ['cn=amy,dc=example,dc=com was not added: constraintViolation (19): Refused.'],
         ];
+        yield 'a refused account change' => [
+            new AccountChangeFailedException(
+                'cn=amy,dc=example,dc=com',
+                'disabled',
+                new OperationException(
+                    'Access denied.',
+                    50,
+                ),
+            ),
+            ['cn=amy,dc=example,dc=com was not disabled: insufficientAccessRights (50): Access denied.'],
+        ];
+        yield 'a connection lost during an account change' => [
+            new AccountChangeFailedException(
+                'cn=amy,dc=example,dc=com',
+                'unlocked',
+                new ConnectionException('The connection was lost.'),
+            ),
+            ['cn=amy,dc=example,dc=com may or may not have been unlocked: The connection was lost.'],
+        ];
         yield 'a refused password change' => [
             new PasswordChangeFailedException(
                 'cn=amy,dc=example,dc=com',
@@ -228,6 +249,10 @@ final class FailureReporterTest extends TestCase
                 '  and more',
                 'Give the full DN of the one you want.',
             ],
+        ];
+        yield 'a connection lost while asking who is logged in' => [
+            new IdentityFailedException(new ConnectionException('The connection was lost.')),
+            ['The server did not say which account you are logged in as: The connection was lost.'],
         ];
         yield 'a refused search' => [
             new SearchFailedException(

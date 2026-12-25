@@ -15,7 +15,9 @@ namespace Tests\Support\FreeDSx\LdapCli;
 
 use FreeDSx\Ldap\ClientOptions;
 use FreeDSx\Ldap\Entry\Entry;
+use FreeDSx\Ldap\Exception\BindException;
 use FreeDSx\Ldap\LdapClient;
+use FreeDSx\Ldap\Operation\ResultCode;
 use RuntimeException;
 use Symfony\Component\Process\Process;
 
@@ -50,6 +52,8 @@ final class TestServer
     public const BASE_DN = 'dc=example,dc=com';
 
     public const POLICY_DN = 'cn=policy,dc=example,dc=com';
+
+    public const HELP_DESK_DN = 'uid=help,dc=example,dc=com';
 
     public const MANAGER_DN = 'cn=manager,cn=config';
 
@@ -126,6 +130,26 @@ final class TestServer
         );
 
         return $client->read($dn);
+    }
+
+    public function acceptsLogin(
+        string $dn,
+        string $password,
+    ): bool {
+        try {
+            (new LdapClient($this->clientOptions))->bind(
+                $dn,
+                $password,
+            );
+        } catch (BindException $e) {
+            if ($e->getCode() !== ResultCode::INVALID_CREDENTIALS) {
+                throw $e;
+            }
+
+            return false;
+        }
+
+        return true;
     }
 
     private function waitUntilReady(): void

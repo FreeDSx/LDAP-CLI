@@ -182,7 +182,7 @@ final class UserPasswordCommandTest extends TestCase
             OutputInterface::VERBOSITY_NORMAL,
             $changed
             . "The user has to change it at the next login.\n"
-            . "The account is disabled, and the user still cannot log in.\n",
+            . "The account is disabled, and the user still cannot log in. Use user:enable.\n",
         ];
         yield 'only the password when quiet' => [
             ['pwdReset' => 'TRUE'],

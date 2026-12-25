@@ -188,6 +188,10 @@ final class UserReaderTest extends TestCase
             ['pwdAccountLockedTime' => '000001010000Z'],
             new UserStatus(isDisabled: true),
         ];
+        yield 'a disabled account with the time written in another way' => [
+            ['pwdAccountLockedTime' => '00000101000000.0Z'],
+            new UserStatus(isDisabled: true),
+        ];
         yield 'a lockout that ends' => [
             ['pwdAccountLockedTime' => '20261224224427Z'],
             new UserStatus(),

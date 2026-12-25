@@ -249,7 +249,7 @@ class UserPasswordCommand extends ServerCommand
         if ($status->isDisabled) {
             $this->write(
                 $output,
-                'The account is disabled, and the user still cannot log in.',
+                'The account is disabled, and the user still cannot log in. Use user:enable.',
             );
         }
     }

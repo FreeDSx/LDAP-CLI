@@ -19,7 +19,11 @@ use FreeDSx\LdapCli\Command\Profile\ProfileListCommand;
 use FreeDSx\LdapCli\Command\Profile\ProfileRemoveCommand;
 use FreeDSx\LdapCli\Command\Profile\ProfileSetCommand;
 use FreeDSx\LdapCli\Command\User\UserAddCommand;
+use FreeDSx\LdapCli\Command\User\UserDisableCommand;
+use FreeDSx\LdapCli\Command\User\UserEnableCommand;
 use FreeDSx\LdapCli\Command\User\UserPasswordCommand;
+use FreeDSx\LdapCli\Command\User\UserStateCommand;
+use FreeDSx\LdapCli\Command\User\UserUnlockCommand;
 use FreeDSx\LdapCli\Connection\ClientFactory;
 use FreeDSx\LdapCli\Connection\Server\ServerConnector;
 use FreeDSx\LdapCli\Connection\Settings\BindPasswordReader;
@@ -43,6 +47,7 @@ use FreeDSx\LdapCli\Profile\ProfileFile;
 use FreeDSx\LdapCli\Profile\ProfileFormat;
 use FreeDSx\LdapCli\Profile\ProfilePath;
 use FreeDSx\LdapCli\Profile\ProfileStore;
+use FreeDSx\LdapCli\User\AccountChanger;
 use FreeDSx\LdapCli\User\UserAdder;
 use FreeDSx\LdapCli\User\UserReader;
 use Symfony\Component\Console\Application;
@@ -87,7 +92,10 @@ class ApplicationFactory
                 new PathTrust(),
             ),
             UserAddCommand::NAME => $this->makeUserAddCommand(...),
+            UserDisableCommand::NAME => fn(): UserStateCommand => $this->makeUserStateCommand(UserDisableCommand::class),
+            UserEnableCommand::NAME => fn(): UserStateCommand => $this->makeUserStateCommand(UserEnableCommand::class),
             UserPasswordCommand::NAME => $this->makeUserPasswordCommand(...),
+            UserUnlockCommand::NAME => fn(): UserStateCommand => $this->makeUserStateCommand(UserUnlockCommand::class),
         ]));
 
         return $application;
@@ -135,6 +143,20 @@ class ApplicationFactory
             new UserReader(new EntryFinder()),
             new NewPasswordReader($prompt),
             new PasswordChanger(),
+        );
+    }
+
+    /**
+     * @param class-string<UserStateCommand> $command
+     */
+    private function makeUserStateCommand(string $command): UserStateCommand
+    {
+        return new $command(
+            $this->makeSettingsReader(new ConsolePasswordPrompt(new QuestionHelper())),
+            new ServerConnector(new ClientFactory()),
+            new LayoutOptions(),
+            new UserReader(new EntryFinder()),
+            new AccountChanger(),
         );
     }
 

@@ -13,6 +13,8 @@ declare(strict_types=1);
 
 use FreeDSx\Ldap\Entry\Dn;
 use FreeDSx\Ldap\LdapServer;
+use FreeDSx\Ldap\Server\AccessControl\Preset\RulePresets;
+use FreeDSx\Ldap\Server\AccessControl\Subject\Subject;
 use FreeDSx\Ldap\Server\Config\DatabaseConfig;
 use FreeDSx\Ldap\Server\Config\NetworkConfig;
 use FreeDSx\Ldap\Server\Config\PasswordConfig;
@@ -50,6 +52,7 @@ $options->setManagerPassword('{BCRYPT}' . password_hash(
     TestServer::MANAGER_PASSWORD,
     PASSWORD_BCRYPT,
 ));
+$options->setAclRules($options->getAclRules()->with(RulePresets::accountUnlock(Subject::dn(TestServer::HELP_DESK_DN))));
 $options->setOnServerReady(static function (): void {
     echo TestServer::READY . PHP_EOL;
 });

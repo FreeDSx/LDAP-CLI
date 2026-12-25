@@ -20,10 +20,12 @@ use FreeDSx\Ldap\Exception\OperationException;
 use FreeDSx\Ldap\Exception\ReferralException;
 use FreeDSx\Ldap\Operation\ResultCode;
 use FreeDSx\LdapCli\Entry\EntryFinder;
+use FreeDSx\LdapCli\Exception\AccountChangeFailedException;
 use FreeDSx\LdapCli\Exception\AddFailedException;
 use FreeDSx\LdapCli\Exception\AmbiguousUserException;
 use FreeDSx\LdapCli\Exception\CliExceptionInterface;
 use FreeDSx\LdapCli\Exception\ConnectFailedException;
+use FreeDSx\LdapCli\Exception\IdentityFailedException;
 use FreeDSx\LdapCli\Exception\PasswordChangeFailedException;
 use FreeDSx\LdapCli\Exception\SearchFailedException;
 use Symfony\Component\Console\Output\OutputInterface;
@@ -62,6 +64,10 @@ class FailureReporter
             $failure instanceof ConnectFailedException => $this->connectFailure($failure),
             $failure instanceof AddFailedException => $this->addFailure($failure),
             $failure instanceof PasswordChangeFailedException => $this->passwordChangeFailure($failure),
+            $failure instanceof AccountChangeFailedException => $this->accountChangeFailure($failure),
+            $failure instanceof IdentityFailedException => [
+                "The server did not say which account you are logged in as: {$this->reason($failure->reason)}",
+            ],
             $failure instanceof SearchFailedException => [
                 "Searching $failure->baseDn failed: {$this->reason($failure->reason)}",
             ],
@@ -153,6 +159,23 @@ class FailureReporter
                     ? 'The password of %s was not changed: %s'
                     : 'The password of %s may or may not have been changed: %s',
                 $failure->dn,
+                $this->reason($failure->reason),
+            ),
+        ];
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function accountChangeFailure(AccountChangeFailedException $failure): array
+    {
+        return [
+            sprintf(
+                $failure->isRefused()
+                    ? '%s was not %s: %s'
+                    : '%s may or may not have been %s: %s',
+                $failure->dn,
+                $failure->outcome,
                 $this->reason($failure->reason),
             ),
         ];
