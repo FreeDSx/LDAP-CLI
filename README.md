@@ -150,6 +150,17 @@ bin/freedsx-ldap group:create developers --description "Development team" \
 This creates `cn=developers,ou=groups,dc=example,dc=com` as a `groupOfNames` without members. Give more attributes as
 `name=value`.
 
+Use `--member` for each member to start with, or `--members-file` for a file with one on each line:
+
+```bash
+bin/freedsx-ldap group:create developers --member amy --member mail=bob@example.com
+bin/freedsx-ldap group:create developers --members-file members.txt
+```
+
+Members are given and looked up in the same way as for
+[group:members:add](#groupmembersadd-and-groupmembersremove). The group is not created if any of them is not found. If
+the file is too long for one request, split it and add the rest with `group:members:add`.
+
 Save `--base-dn` and `--groups-path` in a [profile](#profileset-profilelist-and-profileremove) to leave them out. The
 groups path is relative to the base DN, and has to exist.
 

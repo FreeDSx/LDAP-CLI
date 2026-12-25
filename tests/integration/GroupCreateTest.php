@@ -108,6 +108,64 @@ final class GroupCreateTest extends TestCase
         );
     }
 
+    public function test_it_should_create_a_group_with_members_as_typed_and_from_a_file(): void
+    {
+        $this->createUsers();
+
+        $process = $this->create(
+            'ou=groups',
+            [
+                '--member=mail=amy@example.com',
+                '--members-file=-',
+            ],
+            "bob\namy\n",
+        );
+
+        self::assertSame(
+            '',
+            $process->getErrorOutput(),
+        );
+        self::assertSame(
+            'Created ' . self::DEVELOPERS . "\n"
+            . 'Added uid=amy,dc=example,dc=com to ' . self::DEVELOPERS . "\n"
+            . 'Added uid=bob,dc=example,dc=com to ' . self::DEVELOPERS . "\n",
+            $process->getOutput(),
+        );
+        self::assertSame(
+            [
+                'uid=amy,dc=example,dc=com',
+                'uid=bob,dc=example,dc=com',
+            ],
+            $this->server
+                ->find(self::DEVELOPERS)
+                ?->get('member')
+                ?->getValues(),
+        );
+    }
+
+    public function test_it_should_not_create_a_group_when_a_member_is_missing(): void
+    {
+        $this->createUsers();
+
+        $process = $this->create(
+            'ou=groups',
+            [
+                '--member=amy',
+                '--member=cat',
+            ],
+        );
+
+        self::assertSame(
+            1,
+            $process->getExitCode(),
+        );
+        self::assertSame(
+            "No entry below dc=example,dc=com has uid=cat, or you cannot read it.\nNothing was changed.\n",
+            $process->getErrorOutput(),
+        );
+        self::assertNull($this->server->find(self::DEVELOPERS));
+    }
+
     public function test_it_should_refuse_a_group_that_exists(): void
     {
         $this->create('ou=groups');
@@ -139,14 +197,46 @@ final class GroupCreateTest extends TestCase
         );
     }
 
-    private function create(string $groupsPath): Process
+    /**
+     * @param list<string> $options
+     */
+    private function create(
+        string $groupsPath,
+        array $options = [],
+        string $input = '',
+    ): Process {
+        return $this->execute(
+            [
+                'group:create',
+                'developers',
+                '--base-dn=dc=example,dc=com',
+                "--groups-path=$groupsPath",
+                ...$options,
+            ],
+            input: $input,
+        );
+    }
+
+    private function createUsers(): void
     {
-        return $this->execute([
-            'group:create',
-            'developers',
-            '--base-dn=dc=example,dc=com',
-            "--groups-path=$groupsPath",
-        ]);
+        $this->execute(
+            [
+                'entry:create',
+                '--ldif=-',
+            ],
+            input: <<<'LDIF'
+                dn: uid=amy,dc=example,dc=com
+                objectClass: inetOrgPerson
+                cn: Amy
+                sn: Lee
+                mail: amy@example.com
+
+                dn: uid=bob,dc=example,dc=com
+                objectClass: inetOrgPerson
+                cn: Bob
+                sn: Lee
+                LDIF,
+        );
     }
 
     /**

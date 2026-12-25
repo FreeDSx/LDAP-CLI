@@ -42,6 +42,7 @@ use FreeDSx\LdapCli\Entry\EntryAdder;
 use FreeDSx\LdapCli\Entry\EntryFinder;
 use FreeDSx\LdapCli\Entry\EntryPlacer;
 use FreeDSx\LdapCli\Entry\EntryResolver;
+use FreeDSx\LdapCli\Entry\Group\GroupCreator;
 use FreeDSx\LdapCli\Entry\Group\MemberChanger;
 use FreeDSx\LdapCli\Entry\Group\MemberReader;
 use FreeDSx\LdapCli\Entry\LdifEntries;
@@ -136,7 +137,11 @@ class ApplicationFactory
             new ServerConnector(new ClientFactory()),
             new LayoutOptions(),
             new AttributeArguments(),
-            new EntryPlacer(new EntryAdder()),
+            new MemberReader(),
+            new GroupCreator(
+                new EntryResolver(new EntryFinder()),
+                new EntryPlacer(new EntryAdder()),
+            ),
         );
     }
 

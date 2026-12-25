@@ -26,7 +26,11 @@ use FreeDSx\LdapCli\Connection\Settings\Source\ProfileSource;
 use FreeDSx\LdapCli\Directory\LayoutOptions;
 use FreeDSx\LdapCli\Entry\AttributeArguments;
 use FreeDSx\LdapCli\Entry\EntryAdder;
+use FreeDSx\LdapCli\Entry\EntryFinder;
 use FreeDSx\LdapCli\Entry\EntryPlacer;
+use FreeDSx\LdapCli\Entry\EntryResolver;
+use FreeDSx\LdapCli\Entry\Group\GroupCreator;
+use FreeDSx\LdapCli\Entry\Group\MemberReader;
 use FreeDSx\LdapCli\Exception\InvalidInputException;
 use FreeDSx\LdapCli\Password\PasswordPromptInterface;
 use FreeDSx\LdapCli\Profile\ProfileStore;
@@ -40,11 +44,14 @@ final class GroupCreateCommandTest extends TestCase
 {
     private ClientFactory&MockObject $clients;
 
+    private EntryFinder&MockObject $finder;
+
     private CommandTester $tester;
 
     protected function setUp(): void
     {
         $this->clients = $this->createMock(ClientFactory::class);
+        $this->finder = $this->createMock(EntryFinder::class);
         $prompt = $this->createMock(PasswordPromptInterface::class);
         $prompt
             ->expects(self::never())
@@ -60,8 +67,42 @@ final class GroupCreateCommandTest extends TestCase
             new ServerConnector($this->clients),
             new LayoutOptions(),
             new AttributeArguments(),
-            new EntryPlacer(new EntryAdder()),
+            new MemberReader(),
+            new GroupCreator(
+                new EntryResolver($this->finder),
+                new EntryPlacer(new EntryAdder()),
+            ),
         ));
+    }
+
+    public function test_it_should_print_the_members_that_were_found(): void
+    {
+        $this->clients
+            ->method('create')
+            ->willReturn($this->createMock(LdapClient::class));
+        $this->finder
+            ->method('find')
+            ->willReturnOnConsecutiveCalls(
+                ["uid=<info>amy</info>\n,dc=example,dc=com"],
+                ['uid=bob,dc=example,dc=com'],
+            );
+
+        $this->tester->execute([
+            'name' => 'developers',
+            '--member' => [
+                'amy',
+                'mail=bob@example.com',
+            ],
+            '--base-dn' => 'dc=example,dc=com',
+            '--groups-path' => 'ou=groups',
+        ]);
+
+        self::assertSame(
+            "Created cn=developers,ou=groups,dc=example,dc=com\n"
+            . "Added uid=<info>amy</info>\\0A,dc=example,dc=com to cn=developers,ou=groups,dc=example,dc=com\n"
+            . "Added uid=bob,dc=example,dc=com to cn=developers,ou=groups,dc=example,dc=com\n",
+            $this->tester->getDisplay(normalize: true),
+        );
     }
 
     public function test_it_should_print_the_created_dn_as_plain_text(): void
@@ -129,6 +170,14 @@ final class GroupCreateCommandTest extends TestCase
                 'attributes' => ['owner'],
             ],
             'Write each attribute as name=value.',
+        ];
+        yield 'an invalid member' => [
+            [
+                '--base-dn' => 'dc=example,dc=com',
+                '--groups-path' => 'ou=groups',
+                '--member' => ['uid='],
+            ],
+            'Give the member by name, as attribute=value or as a full DN.',
         ];
     }
 }

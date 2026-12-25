@@ -18,8 +18,10 @@ use FreeDSx\LdapCli\Connection\Server\ServerConnector;
 use FreeDSx\LdapCli\Connection\Settings\SettingsReader;
 use FreeDSx\LdapCli\Directory\LayoutOptions;
 use FreeDSx\LdapCli\Entry\AttributeArguments;
-use FreeDSx\LdapCli\Entry\EntryPlacer;
+use FreeDSx\LdapCli\Entry\EntryReference;
 use FreeDSx\LdapCli\Entry\ExtraAttributes;
+use FreeDSx\LdapCli\Entry\Group\GroupCreator;
+use FreeDSx\LdapCli\Entry\Group\MemberReader;
 use FreeDSx\LdapCli\Entry\Group\NewGroup;
 use FreeDSx\LdapCli\Entry\NewEntry;
 use FreeDSx\LdapCli\Output\PrintableText;
@@ -30,7 +32,7 @@ use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Input\InputOption;
 use Symfony\Component\Console\Output\OutputInterface;
 
-use function sprintf;
+use function array_map;
 
 /**
  * Creates one group.
@@ -53,12 +55,17 @@ class GroupCreateCommand extends ServerCommand
 
     private const DESCRIPTION = 'description';
 
+    private const MEMBER = 'member';
+
+    private const MEMBERS_FILE = 'members-file';
+
     public function __construct(
         SettingsReader $settings,
         ServerConnector $connector,
         private readonly LayoutOptions $layout,
         private readonly AttributeArguments $arguments,
-        private readonly EntryPlacer $entries,
+        private readonly MemberReader $members,
+        private readonly GroupCreator $groups,
     ) {
         parent::__construct(
             $settings,
@@ -84,7 +91,19 @@ class GroupCreateCommand extends ServerCommand
                 mode: InputOption::VALUE_REQUIRED,
                 description: 'What the group is for',
             )
-            ->addUsage('developers --description "Development team"');
+            ->addOption(
+                self::MEMBER,
+                mode: InputOption::VALUE_REQUIRED | InputOption::VALUE_IS_ARRAY,
+                description: 'Username, attribute as name=value, or full DN of a member',
+            )
+            ->addOption(
+                self::MEMBERS_FILE,
+                mode: InputOption::VALUE_REQUIRED,
+                description: 'File with one member on each line, or --members-file=- for standard input',
+            )
+            ->addUsage('developers --description "Development team"')
+            ->addUsage('developers --member amy --member bob')
+            ->addUsage('developers --members-file members.txt');
         $this->layout->defineBaseDn($this->getDefinition());
         $this->layout->defineGroupsPath($this->getDefinition());
 
@@ -96,38 +115,73 @@ class GroupCreateCommand extends ServerCommand
         OutputInterface $output,
     ): int {
         $entry = $this->entry($input);
+        $members = $this->members($input);
         $connection = $this->resolveConnection(
             $input,
             $output,
         );
-        $groupsDn = $this->layout
-            ->read(
-                $input,
-                $connection->layout,
-            )
-            ->groupsDn();
-        $entry = $entry->under($groupsDn);
+        $layout = $this->layout->read(
+            $input,
+            $connection->layout,
+        );
+        $entry = $entry->under($layout->groupsDn());
 
         $client = $this->connect($this->readBindPassword(
             $connection,
             $input,
             $output,
         ));
-        $this->entries->add(
+        $added = $this->groups->create(
             $client,
             $entry,
-            $groupsDn,
-            LayoutOptions::GROUPS_PATH,
+            $members,
+            $layout,
         );
-        $output->writeln(
-            sprintf(
-                'Created %s',
-                PrintableText::escape($entry->dn()),
-            ),
-            OutputInterface::OUTPUT_RAW,
+        $this->writeCreated(
+            $entry->dn(),
+            $added,
+            $output,
         );
 
         return Command::SUCCESS;
+    }
+
+    /**
+     * @return list<EntryReference>
+     */
+    private function members(InputInterface $input): array
+    {
+        /** @var list<string> $typed */
+        $typed = $input->getOption(self::MEMBER);
+        /** @var string|null $file */
+        $file = $input->getOption(self::MEMBERS_FILE);
+
+        return $this->members->read(
+            $typed,
+            $file,
+        );
+    }
+
+    /**
+     * @param list<string> $members
+     */
+    private function writeCreated(
+        string $group,
+        array $members,
+        OutputInterface $output,
+    ): void {
+        $lines = ["Created $group"];
+        foreach ($members as $member) {
+            $lines[] = "Added $member to $group";
+        }
+
+        $output->writeln(
+            array_map(
+                PrintableText::escape(...),
+                $lines,
+            ),
+            OutputInterface::OUTPUT_RAW,
+        );
     }
 
     private function entry(InputInterface $input): NewEntry
