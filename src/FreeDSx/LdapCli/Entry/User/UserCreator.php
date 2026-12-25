@@ -14,19 +14,14 @@ declare(strict_types=1);
 namespace FreeDSx\LdapCli\Entry\User;
 
 use FreeDSx\Ldap\Controls;
-use FreeDSx\Ldap\Exception\OperationException;
 use FreeDSx\Ldap\LdapClient;
-use FreeDSx\Ldap\Operation\ResultCode;
 use FreeDSx\LdapCli\Directory\DirectoryLayout;
-use FreeDSx\LdapCli\Entry\EntryAdder;
+use FreeDSx\LdapCli\Directory\LayoutOptions;
 use FreeDSx\LdapCli\Entry\EntryFinder;
+use FreeDSx\LdapCli\Entry\EntryPlacer;
 use FreeDSx\LdapCli\Entry\NewEntry;
-use FreeDSx\LdapCli\Exception\AddFailedException;
 use FreeDSx\LdapCli\Exception\IncompleteSearchException;
 use FreeDSx\LdapCli\Exception\RuntimeException;
-
-use function iterator_to_array;
-use function sprintf;
 
 /**
  * Creates a user whose username is not taken, as a username held twice cannot be used to log in.
@@ -39,7 +34,7 @@ readonly class UserCreator
 {
     public function __construct(
         private EntryFinder $finder,
-        private EntryAdder $entries,
+        private EntryPlacer $entries,
     ) {}
 
     /**
@@ -61,25 +56,12 @@ readonly class UserCreator
             $entry->entry,
             [Controls::pwdPolicy(criticality: false)],
         );
-
-        try {
-            iterator_to_array($this->entries->add(
-                $client,
-                [$request],
-            ));
-        } catch (AddFailedException $e) {
-            if (!$this->isMissing($e)) {
-                throw $e;
-            }
-
-            throw new RuntimeException(
-                sprintf(
-                    '%s does not exist. Create it with entry:create, or choose another location with --users-path or in the profile.',
-                    $layout->usersDn(),
-                ),
-                previous: $e,
-            );
-        }
+        $this->entries->add(
+            $client,
+            $request,
+            $layout->usersDn(),
+            LayoutOptions::USERS_PATH,
+        );
     }
 
     private function assertNotTaken(
@@ -102,11 +84,5 @@ readonly class UserCreator
         }
 
         throw new RuntimeException("The username $uid is taken by $holders[0].");
-    }
-
-    private function isMissing(AddFailedException $failure): bool
-    {
-        return $failure->reason instanceof OperationException
-            && $failure->reason->getCode() === ResultCode::NO_SUCH_OBJECT;
     }
 }

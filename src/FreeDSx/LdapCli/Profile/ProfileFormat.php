@@ -51,6 +51,8 @@ class ProfileFormat
 
     private const USERS_PATH = 'usersPath';
 
+    private const GROUPS_PATH = 'groupsPath';
+
     private const SETTINGS = [
         self::URI,
         self::START_TLS,
@@ -59,6 +61,7 @@ class ProfileFormat
         self::PASSWORD_FILE,
         self::BASE_DN,
         self::USERS_PATH,
+        self::GROUPS_PATH,
     ];
 
     /**
@@ -75,6 +78,7 @@ class ProfileFormat
                 self::PASSWORD_FILE => $profile->passwordFile,
                 self::BASE_DN => $profile->layout->baseDn,
                 self::USERS_PATH => $profile->layout->usersPath,
+                self::GROUPS_PATH => $profile->layout->groupsPath,
             ],
             static fn(string|bool|null $value): bool => $value !== null && $value !== false,
         );
@@ -132,6 +136,10 @@ class ProfileFormat
                 $this->text(
                     self::USERS_PATH,
                     $settings[self::USERS_PATH] ?? null,
+                ),
+                $this->text(
+                    self::GROUPS_PATH,
+                    $settings[self::GROUPS_PATH] ?? null,
                 ),
             ),
         );

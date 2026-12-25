@@ -15,6 +15,7 @@ namespace Tests\Unit\FreeDSx\LdapCli\Command\Profile;
 
 use FreeDSx\LdapCli\Command\Profile\ProfileSetCommand;
 use FreeDSx\LdapCli\Connection\Settings\Source\OptionSource;
+use FreeDSx\LdapCli\Directory\DirectoryLayout;
 use FreeDSx\LdapCli\Directory\LayoutOptions;
 use FreeDSx\LdapCli\Exception\InvalidInputException;
 use FreeDSx\LdapCli\File\PathTrust;
@@ -76,6 +77,7 @@ final class ProfileSetCommandTest extends TestCase
             '--password-file' => $password,
             '--base-dn' => 'dc=example,dc=com',
             '--users-path' => 'ou=staff',
+            '--groups-path' => 'ou=groups',
         ]);
 
         $profile = $this->profiles->get('default');
@@ -91,13 +93,13 @@ final class ProfileSetCommandTest extends TestCase
             $password,
             $profile->passwordFile,
         );
-        self::assertSame(
-            'dc=example,dc=com',
-            $profile->layout->baseDn,
-        );
-        self::assertSame(
-            'ou=staff',
-            $profile->layout->usersPath,
+        self::assertEquals(
+            new DirectoryLayout(
+                'dc=example,dc=com',
+                'ou=staff',
+                'ou=groups',
+            ),
+            $profile->layout,
         );
         self::assertSame(
             '',

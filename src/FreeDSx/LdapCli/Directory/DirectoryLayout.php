@@ -25,22 +25,29 @@ use FreeDSx\LdapCli\Exception\InvalidInputException;
  */
 readonly class DirectoryLayout
 {
+    private const USERS = 'users';
+
+    private const GROUPS = 'groups';
+
     /**
      * @throws InvalidInputException
      */
     public function __construct(
         public ?string $baseDn = null,
         public ?string $usersPath = null,
+        public ?string $groupsPath = null,
     ) {
         if ($baseDn !== null && !$this->isValid($baseDn)) {
             throw new InvalidInputException('The base DN is not valid.');
         }
-        if ($usersPath !== null) {
-            $this->assertUsersPath(
-                $usersPath,
-                $baseDn,
-            );
-        }
+        $this->assertPath(
+            self::USERS,
+            $usersPath,
+        );
+        $this->assertPath(
+            self::GROUPS,
+            $groupsPath,
+        );
     }
 
     /**
@@ -48,27 +55,51 @@ readonly class DirectoryLayout
      */
     public function usersDn(): string
     {
-        if ($this->usersPath === null) {
+        return $this->locationOf(
+            self::USERS,
+            $this->usersPath,
+        );
+    }
+
+    /**
+     * @throws InvalidInputException
+     */
+    public function groupsDn(): string
+    {
+        return $this->locationOf(
+            self::GROUPS,
+            $this->groupsPath,
+        );
+    }
+
+    private function locationOf(
+        string $kind,
+        ?string $path,
+    ): string {
+        if ($path === null) {
             throw new InvalidInputException(
-                'There is no location for users. Use --base-dn and --users-path, or save them with profile:set.',
+                "There is no location for $kind. Use --base-dn and --$kind-path, or save them with profile:set.",
             );
         }
 
-        return "$this->usersPath,$this->baseDn";
+        return "$path,$this->baseDn";
     }
 
-    private function assertUsersPath(
-        string $usersPath,
-        ?string $baseDn,
+    private function assertPath(
+        string $kind,
+        ?string $path,
     ): void {
-        if ($baseDn === null) {
-            throw new InvalidInputException('The users path (--users-path) needs a base DN (--base-dn).');
+        if ($path === null) {
+            return;
         }
-        if (!$this->isValid($usersPath)) {
-            throw new InvalidInputException('The users path is not valid.');
+        if ($this->baseDn === null) {
+            throw new InvalidInputException("The $kind path (--$kind-path) needs a base DN (--base-dn).");
         }
-        if ((new Dn($usersPath))->isDescendantOf(new Dn($baseDn))) {
-            throw new InvalidInputException('The users path ends with the base DN. Leave that part off.');
+        if (!$this->isValid($path)) {
+            throw new InvalidInputException("The $kind path is not valid.");
+        }
+        if ((new Dn($path))->isDescendantOf(new Dn($this->baseDn))) {
+            throw new InvalidInputException("The $kind path ends with the base DN. Leave that part off.");
         }
     }
 

@@ -18,6 +18,7 @@ use FreeDSx\LdapCli\Connection\Server\ServerConnector;
 use FreeDSx\LdapCli\Connection\Settings\SettingsReader;
 use FreeDSx\LdapCli\Directory\LayoutOptions;
 use FreeDSx\LdapCli\Entry\AttributeArguments;
+use FreeDSx\LdapCli\Entry\ExtraAttributes;
 use FreeDSx\LdapCli\Entry\User\NewUser;
 use FreeDSx\LdapCli\Entry\User\UserCreator;
 use FreeDSx\LdapCli\Exception\InvalidInputException;
@@ -109,7 +110,8 @@ class UserCreateCommand extends ServerCommand
             mode: InputOption::VALUE_NONE,
             description: 'Create the user without a password',
         );
-        $this->layout->define($this->getDefinition());
+        $this->layout->defineBaseDn($this->getDefinition());
+        $this->layout->defineUsersPath($this->getDefinition());
 
         parent::configure();
     }
@@ -215,7 +217,7 @@ class UserCreateCommand extends ServerCommand
                 $input,
                 self::MAIL,
             ),
-            $attributes,
+            new ExtraAttributes($attributes),
         );
     }
 

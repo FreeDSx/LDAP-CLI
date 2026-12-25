@@ -31,6 +31,7 @@ use FreeDSx\LdapCli\Directory\LayoutOptions;
 use FreeDSx\LdapCli\Entry\AttributeArguments;
 use FreeDSx\LdapCli\Entry\EntryAdder;
 use FreeDSx\LdapCli\Entry\EntryFinder;
+use FreeDSx\LdapCli\Entry\EntryPlacer;
 use FreeDSx\LdapCli\Entry\User\UserCreator;
 use FreeDSx\LdapCli\Exception\InvalidInputException;
 use FreeDSx\LdapCli\Password\NewPasswordReader;
@@ -39,6 +40,7 @@ use FreeDSx\LdapCli\Profile\ProfileStore;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
+use Symfony\Component\Console\Exception\InvalidOptionException;
 use Symfony\Component\Console\Tester\CommandTester;
 
 final class UserCreateCommandTest extends TestCase
@@ -73,7 +75,7 @@ final class UserCreateCommandTest extends TestCase
             new NewPasswordReader($prompt),
             new UserCreator(
                 new EntryFinder(),
-                new EntryAdder(),
+                new EntryPlacer(new EntryAdder()),
             ),
         ));
     }
@@ -101,6 +103,13 @@ final class UserCreateCommandTest extends TestCase
             "Created uid=amy,ou=staff\\0ACreated uid=bob,dc=example,dc=com\n",
             $this->tester->getDisplay(normalize: true),
         );
+    }
+
+    public function test_it_should_not_take_a_location_for_groups(): void
+    {
+        $this->expectExceptionObject(new InvalidOptionException('The "--groups-path" option does not exist.'));
+
+        $this->create(['--groups-path' => 'ou=groups']);
     }
 
     /**

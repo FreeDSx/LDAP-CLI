@@ -138,13 +138,28 @@ Only an administrator can use these commands by default. The server can allow ot
 A user can also be refused because of the start and end time of the account, or because it was not used for too long.
 These commands do not change that. You cannot disable the account you are logged in as.
 
+## group:create
+
+Create a group by name:
+
+```bash
+bin/freedsx-ldap group:create developers --description "Development team" \
+    --base-dn dc=example,dc=com --groups-path ou=groups
+```
+
+This creates `cn=developers,ou=groups,dc=example,dc=com` as a `groupOfNames` without members. Give more attributes as
+`name=value`.
+
+Save `--base-dn` and `--groups-path` in a [profile](#profileset-profilelist-and-profileremove) to leave them out. The
+groups path is relative to the base DN, and has to exist.
+
 ## profile:set, profile:list and profile:remove
 
 Save the connection settings for a server under a name:
 
 ```bash
 bin/freedsx-ldap profile:set default --uri ldaps://ldap.example.com --ca-file ca.pem \
-    --bind-dn cn=manager,cn=config --base-dn dc=example,dc=com --users-path ou=staff
+    --bind-dn cn=manager,cn=config --base-dn dc=example,dc=com --users-path ou=staff --groups-path ou=groups
 bin/freedsx-ldap profile:list
 bin/freedsx-ldap profile:remove default
 ```

@@ -15,7 +15,6 @@ namespace Tests\Unit\FreeDSx\LdapCli\Directory;
 
 use FreeDSx\LdapCli\Directory\DirectoryLayout;
 use FreeDSx\LdapCli\Directory\LayoutOptions;
-use FreeDSx\LdapCli\Exception\InvalidInputException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Console\Input\ArrayInput;
@@ -31,7 +30,6 @@ final class LayoutOptionsTest extends TestCase
     {
         $this->definition = new InputDefinition();
         $this->subject = new LayoutOptions();
-        $this->subject->define($this->definition);
     }
 
     /**
@@ -40,72 +38,77 @@ final class LayoutOptionsTest extends TestCase
     #[DataProvider('typedProvider')]
     public function test_it_should_prefer_what_was_typed_over_what_was_saved(
         array $typed,
-        string $expected,
+        DirectoryLayout $expected,
     ): void {
-        $layout = $this->read(
-            $typed,
-            new DirectoryLayout(
-                'dc=example,dc=com',
-                'ou=staff',
-            ),
-        );
+        $this->subject->defineAll($this->definition);
 
-        self::assertSame(
+        self::assertEquals(
             $expected,
-            $layout->usersDn(),
+            $this->read(
+                $typed,
+                new DirectoryLayout(
+                    'dc=example,dc=com',
+                    'ou=staff',
+                    'ou=groups',
+                ),
+            ),
         );
     }
 
     /**
-     * @return iterable<string, array{array<string, string>, string}>
+     * @return iterable<string, array{array<string, string>, DirectoryLayout}>
      */
     public static function typedProvider(): iterable
     {
         yield 'nothing' => [
             [],
-            'ou=staff,dc=example,dc=com',
+            new DirectoryLayout(
+                'dc=example,dc=com',
+                'ou=staff',
+                'ou=groups',
+            ),
         ];
-        yield 'the path' => [
+        yield 'the users path' => [
             ['--users-path' => 'ou=sales,ou=emea'],
-            'ou=sales,ou=emea,dc=example,dc=com',
+            new DirectoryLayout(
+                'dc=example,dc=com',
+                'ou=sales,ou=emea',
+                'ou=groups',
+            ),
+        ];
+        yield 'the groups path' => [
+            ['--groups-path' => 'ou=teams'],
+            new DirectoryLayout(
+                'dc=example,dc=com',
+                'ou=staff',
+                'ou=teams',
+            ),
         ];
         yield 'the base DN' => [
             ['--base-dn' => 'dc=example,dc=org'],
-            'ou=staff,dc=example,dc=org',
+            new DirectoryLayout(
+                'dc=example,dc=org',
+                'ou=staff',
+                'ou=groups',
+            ),
         ];
     }
 
-    public function test_it_should_leave_out_a_saved_users_path_when_only_the_base_dn_is_an_option(): void
+    public function test_it_should_leave_out_saved_paths_when_only_the_base_dn_is_an_option(): void
     {
-        $this->definition = new InputDefinition();
         $this->subject->defineBaseDn($this->definition);
 
-        $layout = $this->read(
-            ['--base-dn' => 'ou=staff'],
-            new DirectoryLayout(
-                'dc=example,dc=com',
-                'ou=sales,ou=staff',
+        self::assertEquals(
+            new DirectoryLayout('ou=staff'),
+            $this->read(
+                ['--base-dn' => 'ou=staff'],
+                new DirectoryLayout(
+                    'dc=example,dc=com',
+                    'ou=sales,ou=staff',
+                    'ou=groups,ou=staff',
+                ),
             ),
         );
-
-        self::assertSame(
-            'ou=staff',
-            $layout->baseDn,
-        );
-        self::assertNull($layout->usersPath);
-    }
-
-    public function test_it_should_not_choose_a_location_for_users(): void
-    {
-        $layout = $this->read(
-            ['--base-dn' => 'dc=example,dc=com'],
-            new DirectoryLayout(),
-        );
-
-        $this->expectException(InvalidInputException::class);
-        $this->expectExceptionMessage('There is no location for users.');
-
-        $layout->usersDn();
     }
 
     /**

@@ -13,6 +13,8 @@ declare(strict_types=1);
 
 namespace FreeDSx\LdapCli\Exception;
 
+use FreeDSx\Ldap\Exception\OperationException;
+use FreeDSx\Ldap\Operation\ResultCode;
 use FreeDSx\LdapCli\Entry\NewEntry;
 use Throwable;
 
@@ -40,5 +42,11 @@ class AddFailedException extends ChangeFailedException
     {
         return $this->added === 0
             && parent::isUnchanged();
+    }
+
+    public function isParentMissing(): bool
+    {
+        return $this->reason instanceof OperationException
+            && $this->reason->getCode() === ResultCode::NO_SUCH_OBJECT;
     }
 }

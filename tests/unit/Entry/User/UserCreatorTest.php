@@ -21,6 +21,7 @@ use FreeDSx\Ldap\Operation\ResultCode;
 use FreeDSx\LdapCli\Directory\DirectoryLayout;
 use FreeDSx\LdapCli\Entry\EntryAdder;
 use FreeDSx\LdapCli\Entry\EntryFinder;
+use FreeDSx\LdapCli\Entry\EntryPlacer;
 use FreeDSx\LdapCli\Entry\NewEntry;
 use FreeDSx\LdapCli\Entry\User\UserCreator;
 use FreeDSx\LdapCli\Exception\AddFailedException;
@@ -45,7 +46,7 @@ final class UserCreatorTest extends TestCase
         $this->finder = $this->createMock(EntryFinder::class);
         $this->subject = new UserCreator(
             $this->finder,
-            new EntryAdder(),
+            new EntryPlacer(new EntryAdder()),
         );
     }
 
@@ -111,8 +112,10 @@ final class UserCreatorTest extends TestCase
     public function test_it_should_say_what_to_do_when_the_location_does_not_exist(): void
     {
         $this->refuse(self::refusal(ResultCode::NO_SUCH_OBJECT));
-        $this->expectException(RuntimeException::class);
-        $this->expectExceptionMessage('ou=staff,dc=example,dc=com does not exist. Create it with entry:create');
+        $this->expectExceptionObject(new RuntimeException(
+            'ou=staff,dc=example,dc=com does not exist. Create it with entry:create, '
+            . 'or choose another location with --users-path or in the profile.',
+        ));
 
         $this->create();
     }

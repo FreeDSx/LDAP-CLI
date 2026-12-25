@@ -59,6 +59,7 @@ final class ProfileFormatTest extends TestCase
                 'passwordFile' => __FILE__,
                 'baseDn' => 'dc=example,dc=com',
                 'usersPath' => 'ou=staff',
+                'groupsPath' => 'ou=groups',
             ],
         ];
     }
@@ -124,6 +125,10 @@ final class ProfileFormatTest extends TestCase
         yield 'a users path without a base DN' => [
             self::URI + ['usersPath' => 'ou=staff'],
             'The users path (--users-path) needs a base DN (--base-dn).',
+        ];
+        yield 'a groups path without a base DN' => [
+            self::URI + ['groupsPath' => 'ou=groups'],
+            'The groups path (--groups-path) needs a base DN (--base-dn).',
         ];
     }
 }

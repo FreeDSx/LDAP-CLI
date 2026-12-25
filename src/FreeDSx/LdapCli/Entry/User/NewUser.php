@@ -13,16 +13,9 @@ declare(strict_types=1);
 
 namespace FreeDSx\LdapCli\Entry\User;
 
-use FreeDSx\Ldap\Entry\Attribute;
 use FreeDSx\Ldap\Entry\Rdn;
-use FreeDSx\LdapCli\Entry\NewEntry;
+use FreeDSx\LdapCli\Entry\ExtraAttributes;
 use FreeDSx\LdapCli\Exception\InvalidInputException;
-
-use function array_intersect;
-use function array_map;
-use function explode;
-use function in_array;
-use function strtolower;
 
 /**
  * A user to create, before it is known where.
@@ -39,15 +32,7 @@ readonly class NewUser
         '0.9.2342.19200300.100.1.1',
     ];
 
-    private const FULL_NAMES = [
-        'cn',
-        'commonname',
-        '2.5.4.3',
-    ];
-
     /**
-     * @param list<string> $attributes
-     *
      * @throws InvalidInputException
      */
     public function __construct(
@@ -55,7 +40,7 @@ readonly class NewUser
         private string $lastName,
         private ?string $firstName = null,
         private ?string $mail = null,
-        private array $attributes = [],
+        private ExtraAttributes $attributes = new ExtraAttributes([]),
     ) {
         if ($uid === '') {
             throw new InvalidInputException('The username is empty.');
@@ -66,8 +51,13 @@ readonly class NewUser
         if ($firstName === '' || $mail === '') {
             throw new InvalidInputException('The first name and the email address cannot be empty.');
         }
-        foreach ($this->attributeNames() as $name) {
-            $this->assertAllowed($name);
+        if ($attributes->hasWithAnyOption(self::UID_NAMES)) {
+            throw new InvalidInputException('The username is the uid. It cannot be given again.');
+        }
+        if ($attributes->hasPassword()) {
+            throw new InvalidInputException(
+                'The password cannot be given as an attribute. It is asked for, or read with --new-password-file.',
+            );
         }
     }
 
@@ -94,7 +84,7 @@ readonly class NewUser
         if ($this->mail !== null) {
             $arguments[] = "mail=$this->mail";
         }
-        if (array_intersect($this->attributeNames(), self::FULL_NAMES) === []) {
+        if (!$this->attributes->has(ExtraAttributes::COMMON_NAME)) {
             $arguments[] = $this->firstName === null
                 ? "cn=$this->lastName"
                 : "cn=$this->firstName $this->lastName";
@@ -102,39 +92,7 @@ readonly class NewUser
 
         return [
             ...$arguments,
-            ...$this->attributes,
+            ...$this->attributes->arguments,
         ];
-    }
-
-    /**
-     * @return list<string>
-     */
-    private function attributeNames(): array
-    {
-        return array_map(
-            static fn(string $argument): string => strtolower(explode(
-                '=',
-                $argument,
-                2,
-            )[0]),
-            $this->attributes,
-        );
-    }
-
-    private function assertAllowed(string $name): void
-    {
-        $isUid = in_array(
-            Attribute::normalizeName($name),
-            self::UID_NAMES,
-            true,
-        );
-        if ($isUid) {
-            throw new InvalidInputException('The username is the uid. It cannot be given again.');
-        }
-        if ($name !== '' && NewEntry::isPassword(new Attribute($name))) {
-            throw new InvalidInputException(
-                'The password cannot be given as an attribute. It is asked for, or read with --new-password-file.',
-            );
-        }
     }
 }

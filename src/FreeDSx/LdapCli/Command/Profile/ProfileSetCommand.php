@@ -65,7 +65,7 @@ class ProfileSetCommand extends Command
     protected function configure(): void
     {
         $this->options->defineForProfile($this->getDefinition());
-        $this->layout->define($this->getDefinition());
+        $this->layout->defineAll($this->getDefinition());
         $this
             ->addArgument(
                 self::PROFILE,

@@ -15,6 +15,7 @@ namespace FreeDSx\LdapCli;
 
 use Composer\InstalledVersions;
 use FreeDSx\LdapCli\Command\EntryCreateCommand;
+use FreeDSx\LdapCli\Command\Group\GroupCreateCommand;
 use FreeDSx\LdapCli\Command\Profile\ProfileListCommand;
 use FreeDSx\LdapCli\Command\Profile\ProfileRemoveCommand;
 use FreeDSx\LdapCli\Command\Profile\ProfileSetCommand;
@@ -36,6 +37,7 @@ use FreeDSx\LdapCli\Directory\LayoutOptions;
 use FreeDSx\LdapCli\Entry\AttributeArguments;
 use FreeDSx\LdapCli\Entry\EntryAdder;
 use FreeDSx\LdapCli\Entry\EntryFinder;
+use FreeDSx\LdapCli\Entry\EntryPlacer;
 use FreeDSx\LdapCli\Entry\LdifEntries;
 use FreeDSx\LdapCli\Entry\User\AccountChanger;
 use FreeDSx\LdapCli\Entry\User\UserCreator;
@@ -78,6 +80,7 @@ class ApplicationFactory
         );
         $application->setCommandLoader(new FactoryCommandLoader([
             EntryCreateCommand::NAME => $this->makeEntryCreateCommand(...),
+            GroupCreateCommand::NAME => $this->makeGroupCreateCommand(...),
             ProfileListCommand::NAME => fn(): ProfileListCommand => new ProfileListCommand(
                 $this->makeProfileStore(),
                 new ProfileFormat(),
@@ -115,6 +118,17 @@ class ApplicationFactory
         );
     }
 
+    private function makeGroupCreateCommand(): GroupCreateCommand
+    {
+        return new GroupCreateCommand(
+            $this->makeSettingsReader(new ConsolePasswordPrompt(new QuestionHelper())),
+            new ServerConnector(new ClientFactory()),
+            new LayoutOptions(),
+            new AttributeArguments(),
+            new EntryPlacer(new EntryAdder()),
+        );
+    }
+
     private function makeUserCreateCommand(): UserCreateCommand
     {
         $prompt = new ConsolePasswordPrompt(new QuestionHelper());
@@ -127,7 +141,7 @@ class ApplicationFactory
             new NewPasswordReader($prompt),
             new UserCreator(
                 new EntryFinder(),
-                new EntryAdder(),
+                new EntryPlacer(new EntryAdder()),
             ),
         );
     }

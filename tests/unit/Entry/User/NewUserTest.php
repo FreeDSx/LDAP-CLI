@@ -13,6 +13,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\FreeDSx\LdapCli\Entry\User;
 
+use FreeDSx\LdapCli\Entry\ExtraAttributes;
 use FreeDSx\LdapCli\Entry\User\NewUser;
 use FreeDSx\LdapCli\Exception\InvalidInputException;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -59,7 +60,7 @@ final class NewUserTest extends TestCase
                 'Lee',
                 'Amy',
                 'amy@example.com',
-                ['title=Engineer'],
+                new ExtraAttributes(['title=Engineer']),
             ),
             [
                 'objectClass=inetOrgPerson',
@@ -75,7 +76,7 @@ final class NewUserTest extends TestCase
             new NewUser(
                 'amy',
                 'Lee',
-                attributes: ['CN=Dr. Amy Lee'],
+                attributes: new ExtraAttributes(['CN=Dr. Amy Lee']),
             ),
             [
                 'objectClass=inetOrgPerson',
@@ -94,7 +95,7 @@ final class NewUserTest extends TestCase
         $user = new NewUser(
             'amy',
             'Lee',
-            attributes: [$attribute],
+            attributes: new ExtraAttributes([$attribute]),
         );
 
         self::assertSame(
@@ -155,7 +156,7 @@ final class NewUserTest extends TestCase
         new NewUser(
             $uid,
             $lastName,
-            attributes: $attributes,
+            attributes: new ExtraAttributes($attributes),
         );
     }
 
