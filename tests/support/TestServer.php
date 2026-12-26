@@ -14,10 +14,13 @@ declare(strict_types=1);
 namespace Tests\Support\FreeDSx\LdapCli;
 
 use FreeDSx\Ldap\ClientOptions;
+use FreeDSx\Ldap\Entry\Change;
 use FreeDSx\Ldap\Entry\Entry;
 use FreeDSx\Ldap\Exception\BindException;
 use FreeDSx\Ldap\LdapClient;
 use FreeDSx\Ldap\Operation\ResultCode;
+use FreeDSx\Ldap\Operations;
+use FreeDSx\Ldap\Server\Configuration\Directory\ConfigDn;
 use RuntimeException;
 use Symfony\Component\Process\Process;
 
@@ -51,17 +54,17 @@ final class TestServer
 
     public const BASE_DN = 'dc=example,dc=com';
 
-    public const POLICY_DN = 'cn=policy,dc=example,dc=com';
-
     public const HELP_DESK_DN = 'uid=help,dc=example,dc=com';
 
-    public const MANAGER_DN = 'cn=manager,cn=config';
+    public const MANAGER_DN = ConfigDn::Manager->value;
 
     public const MANAGER_PASSWORD = 'manager-secret';
 
     public const CERTIFICATE = __DIR__ . '/../resources/cert/server.crt';
 
     public const READY = 'ready';
+
+    private const DEFAULT_POLICY_DN = ConfigDn::DefaultPasswordPolicy->value;
 
     private const SCRIPT = __DIR__ . '/../bin/ldap-server.php';
 
@@ -123,13 +126,15 @@ final class TestServer
 
     public function find(string $dn): ?Entry
     {
-        $client = new LdapClient($this->clientOptions);
-        $client->bind(
-            self::MANAGER_DN,
-            self::MANAGER_PASSWORD,
-        );
+        return $this->manager()->read($dn);
+    }
 
-        return $client->read($dn);
+    public function changeDefaultPolicy(Change ...$changes): void
+    {
+        $this->manager()->sendAndReceive(Operations::modify(
+            self::DEFAULT_POLICY_DN,
+            ...$changes,
+        ));
     }
 
     public function acceptsLogin(
@@ -150,6 +155,17 @@ final class TestServer
         }
 
         return true;
+    }
+
+    private function manager(): LdapClient
+    {
+        $client = new LdapClient($this->clientOptions);
+        $client->bind(
+            self::MANAGER_DN,
+            self::MANAGER_PASSWORD,
+        );
+
+        return $client;
     }
 
     private function waitUntilReady(): void

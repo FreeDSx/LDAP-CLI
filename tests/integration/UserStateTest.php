@@ -13,6 +13,7 @@ declare(strict_types=1);
 
 namespace Tests\Integration\FreeDSx\LdapCli;
 
+use FreeDSx\Ldap\Entry\Change;
 use FreeDSx\LdapCli\Connection\Settings\Source\EnvironmentSource;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -45,6 +46,16 @@ final class UserStateTest extends TestCase
         }
 
         $this->server = TestServer::start(TestServer::UNIX);
+        $this->server->changeDefaultPolicy(
+            Change::replace(
+                'pwdLockout',
+                'TRUE',
+            ),
+            Change::replace(
+                'pwdMaxFailure',
+                '2',
+            ),
+        );
         $this->execute(
             [
                 'entry:create',
@@ -53,13 +64,6 @@ final class UserStateTest extends TestCase
             input: <<<'LDIF'
                 dn: dc=example,dc=com
                 objectClass: domain
-
-                dn: cn=policy,dc=example,dc=com
-                objectClass: device
-                objectClass: pwdPolicy
-                pwdAttribute: userPassword
-                pwdLockout: TRUE
-                pwdMaxFailure: 2
 
                 dn: uid=help,dc=example,dc=com
                 objectClass: inetOrgPerson

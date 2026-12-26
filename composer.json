@@ -17,11 +17,11 @@
   "require": {
     "php": ">=8.2",
     "composer-runtime-api": "^2.2",
-    "freedsx/ldap": "dev-main#891b79b",
+    "freedsx/ldap": "dev-main#ab4675f",
     "symfony/console": "^7.4 || ^8.0"
   },
   "require-dev": {
-    "freedsx/socket": "dev-main#be17893",
+    "freedsx/socket": "dev-main#ed3fa35",
     "phpunit/phpunit": "^11",
     "symplify/easy-coding-standard": "^13.3",
     "phpstan/phpstan": "^2.1",

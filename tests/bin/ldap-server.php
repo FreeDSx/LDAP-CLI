@@ -11,13 +11,13 @@ declare(strict_types=1);
  * file that was distributed with this source code.
  */
 
-use FreeDSx\Ldap\Entry\Dn;
 use FreeDSx\Ldap\LdapServer;
 use FreeDSx\Ldap\Server\AccessControl\Preset\RulePresets;
 use FreeDSx\Ldap\Server\AccessControl\Subject\Subject;
 use FreeDSx\Ldap\Server\Config\DatabaseConfig;
+use FreeDSx\Ldap\Server\Config\InitialSettings;
 use FreeDSx\Ldap\Server\Config\NetworkConfig;
-use FreeDSx\Ldap\Server\Config\PasswordConfig;
+use FreeDSx\Ldap\Server\PasswordPolicy\PasswordPolicy;
 use FreeDSx\Ldap\ServerOptions;
 use Tests\Support\FreeDSx\LdapCli\TestServer;
 
@@ -46,12 +46,13 @@ $options = new ServerOptions(
         [TestServer::BASE_DN],
     ),
     networkConfig: $network,
-    passwordConfig: (new PasswordConfig())->setDefaultPolicyDn(new Dn(TestServer::POLICY_DN)),
+    initialSettings: (new InitialSettings())
+        ->setManagerPassword('{BCRYPT}' . password_hash(
+            TestServer::MANAGER_PASSWORD,
+            PASSWORD_BCRYPT,
+        ))
+        ->setPasswordPolicy(new PasswordPolicy()),
 );
-$options->setManagerPassword('{BCRYPT}' . password_hash(
-    TestServer::MANAGER_PASSWORD,
-    PASSWORD_BCRYPT,
-));
 $options->setAclRules($options->getAclRules()->with(RulePresets::accountUnlock(Subject::dn(TestServer::HELP_DESK_DN))));
 $options->setOnServerReady(static function (): void {
     echo TestServer::READY . PHP_EOL;

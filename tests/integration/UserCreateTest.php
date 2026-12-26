@@ -13,6 +13,7 @@ declare(strict_types=1);
 
 namespace Tests\Integration\FreeDSx\LdapCli;
 
+use FreeDSx\Ldap\Entry\Change;
 use FreeDSx\LdapCli\Connection\Settings\Source\EnvironmentSource;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Process\Process;
@@ -145,14 +146,10 @@ final class UserCreateTest extends TestCase
 
     public function test_it_should_say_which_rule_of_the_policy_refused_the_password(): void
     {
-        $this->execute([
-            'entry:create',
-            TestServer::POLICY_DN,
-            'objectClass=device',
-            'objectClass=pwdPolicy',
-            'pwdAttribute=userPassword',
-            'pwdMinLength=8',
-        ]);
+        $this->server->changeDefaultPolicy(Change::replace(
+            'pwdMinLength',
+            '8',
+        ));
 
         $process = $this->execute([
             'user:create',

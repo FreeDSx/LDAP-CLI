@@ -13,6 +13,7 @@ declare(strict_types=1);
 
 namespace Tests\Integration\FreeDSx\LdapCli;
 
+use FreeDSx\Ldap\Entry\Change;
 use FreeDSx\LdapCli\Connection\Settings\Source\EnvironmentSource;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -45,6 +46,16 @@ final class UserPasswordTest extends TestCase
 
         $this->directory = TemporaryDirectory::create();
         $this->server = TestServer::start(TestServer::UNIX);
+        $this->server->changeDefaultPolicy(
+            Change::replace(
+                'pwdMinLength',
+                '8',
+            ),
+            Change::replace(
+                'pwdMustChange',
+                'TRUE',
+            ),
+        );
         $this->execute(
             [
                 'entry:create',
@@ -53,13 +64,6 @@ final class UserPasswordTest extends TestCase
             input: <<<'LDIF'
                 dn: dc=example,dc=com
                 objectClass: domain
-
-                dn: cn=policy,dc=example,dc=com
-                objectClass: device
-                objectClass: pwdPolicy
-                pwdAttribute: userPassword
-                pwdMinLength: 8
-                pwdMustChange: TRUE
 
                 dn: ou=staff,dc=example,dc=com
                 objectClass: organizationalUnit
