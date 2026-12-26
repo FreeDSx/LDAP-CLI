@@ -17,6 +17,7 @@ use FreeDSx\Ldap\ClientOptions;
 use FreeDSx\Ldap\Entry\Change;
 use FreeDSx\Ldap\Entry\Entry;
 use FreeDSx\Ldap\Exception\BindException;
+use FreeDSx\Ldap\Exception\OperationException;
 use FreeDSx\Ldap\LdapClient;
 use FreeDSx\Ldap\Operation\ResultCode;
 use FreeDSx\Ldap\Operations;
@@ -55,6 +56,8 @@ final class TestServer
     public const BASE_DN = 'dc=example,dc=com';
 
     public const HELP_DESK_DN = 'uid=help,dc=example,dc=com';
+
+    public const ADMINISTRATOR_DN = 'uid=admin,dc=example,dc=com';
 
     public const MANAGER_DN = ConfigDn::Manager->value;
 
@@ -124,9 +127,19 @@ final class TestServer
         rmdir($this->directory);
     }
 
-    public function find(string $dn): ?Entry
-    {
-        return $this->manager()->read($dn);
+    /**
+     * Reads the user attributes, or only the ones named, as operational attributes have to be.
+     *
+     * @param list<string> $attributes
+     */
+    public function find(
+        string $dn,
+        array $attributes = [],
+    ): ?Entry {
+        return $this->manager()->read(
+            $dn,
+            $attributes,
+        );
     }
 
     public function changeDefaultPolicy(Change ...$changes): void
@@ -148,6 +161,32 @@ final class TestServer
             );
         } catch (BindException $e) {
             if ($e->getCode() !== ResultCode::INVALID_CREDENTIALS) {
+                throw $e;
+            }
+
+            return false;
+        }
+
+        return true;
+    }
+
+    /**
+     * Whether the password policy of a user lets the password be set.
+     */
+    public function acceptsPassword(
+        string $dn,
+        string $password,
+    ): bool {
+        try {
+            $this->manager()->sendAndReceive(Operations::modify(
+                $dn,
+                Change::replace(
+                    'userPassword',
+                    $password,
+                ),
+            ));
+        } catch (OperationException $e) {
+            if ($e->getCode() !== ResultCode::CONSTRAINT_VIOLATION) {
                 throw $e;
             }
 

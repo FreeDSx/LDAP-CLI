@@ -177,7 +177,7 @@ class FailureReporter
      */
     private function entryChangeFailure(EntryChangeFailedException $failure): array
     {
-        return [
+        $lines = [
             sprintf(
                 $failure->isRefused()
                     ? '%s was not %s: %s'
@@ -187,6 +187,11 @@ class FailureReporter
                 $this->reason($failure->reason),
             ),
         ];
+        if ($failure->changedBefore > 0) {
+            $lines[] = "Entries changed before it: $failure->changedBefore. The rest were not changed.";
+        }
+
+        return $lines;
     }
 
     /**

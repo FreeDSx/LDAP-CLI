@@ -197,6 +197,21 @@ final class FailureReporterTest extends TestCase
             ),
             ['cn=amy,dc=example,dc=com may or may not have been unlocked: The connection was lost.'],
         ];
+        yield 'a refused change after others were made' => [
+            new EntryChangeFailedException(
+                'cn=amy,dc=example,dc=com',
+                'given the policy',
+                new OperationException(
+                    'Access denied.',
+                    50,
+                ),
+                2,
+            ),
+            [
+                'cn=amy,dc=example,dc=com was not given the policy: insufficientAccessRights (50): Access denied.',
+                'Entries changed before it: 2. The rest were not changed.',
+            ],
+        ];
         yield 'a refused password change' => [
             new PasswordChangeFailedException(
                 'cn=amy,dc=example,dc=com',

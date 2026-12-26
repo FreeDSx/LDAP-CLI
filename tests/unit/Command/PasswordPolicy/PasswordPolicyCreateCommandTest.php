@@ -29,6 +29,7 @@ use FreeDSx\LdapCli\Entry\PasswordPolicy\Setting\SettingOptions;
 use FreeDSx\LdapCli\Entry\PasswordPolicy\Setting\SettingRules;
 use FreeDSx\LdapCli\Exception\InvalidInputException;
 use FreeDSx\LdapCli\Exception\RuntimeException;
+use FreeDSx\LdapCli\Output\Confirmation;
 use FreeDSx\LdapCli\Output\ConfirmationPromptInterface;
 use FreeDSx\LdapCli\Password\PasswordPromptInterface;
 use FreeDSx\LdapCli\Profile\ProfileStore;
@@ -62,7 +63,7 @@ final class PasswordPolicyCreateCommandTest extends TestCase
             new ServerConnector($this->clients),
             new SettingOptions(),
             new SettingRules(),
-            $this->prompt,
+            new Confirmation($this->prompt),
             new PolicyCreator(new EntryAdder()),
         ));
     }
@@ -98,6 +99,7 @@ final class PasswordPolicyCreateCommandTest extends TestCase
                   Longest delay after failures  2 seconds (default)
 
                 Anything not listed is not enforced.
+
 
                 TEXT,
             $this->tester->getErrorOutput(normalize: true),
@@ -162,8 +164,7 @@ final class PasswordPolicyCreateCommandTest extends TestCase
     {
         yield 'no one to ask' => [
             [],
-            'The settings can only be confirmed on a terminal, without -q or -n. '
-            . 'Use --yes to create it without asking.',
+            'This can only be confirmed on a terminal, without -q or -n. Use --yes to go on without asking.',
         ];
         yield 'an unknown setting' => [
             [

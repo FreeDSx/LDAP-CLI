@@ -258,6 +258,31 @@ A change is refused if it does not work together with the settings the policy al
 
 Only the manager of the server can change shared policies. Give a full DN for a policy that is kept somewhere else.
 
+## password-policy:assign, password-policy:unassign and password-policy:default
+
+Choose which users a password policy is for:
+
+```bash
+bin/freedsx-ldap password-policy:assign staff amy bob
+bin/freedsx-ldap password-policy:unassign amy
+bin/freedsx-ldap password-policy:default staff
+```
+
+You are shown which users are changed, or which default is replaced, and have to confirm it. Use `--yes` to skip the
+question, which is needed when there is no terminal.
+
+A policy that was assigned to a user takes the place of any other. After `password-policy:unassign`, the user gets the
+policy that applies without one, which is usually the default.
+
+Users are given in the same way as for [user:password](#userpassword). All of them are looked up first, and nothing is
+changed if any of them is not found. After that they are changed one at a time. If one fails, the command stops, and you
+have been told which users were changed.
+
+A policy cannot be assigned to a group or a branch such as `ou=staff`, as the users in it would not get it.
+
+An administrator can assign shared policies. Only the manager of the server can choose the default, which has to be a
+shared policy.
+
 ## profile:set, profile:list and profile:remove
 
 Save the connection settings for a server under a name:

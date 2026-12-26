@@ -53,6 +53,7 @@ $options = new ServerOptions(
         ))
         ->setPasswordPolicy(new PasswordPolicy()),
 );
+$options->setAdministrators(Subject::dn(TestServer::ADMINISTRATOR_DN));
 $options->setAclRules($options->getAclRules()->with(RulePresets::accountUnlock(Subject::dn(TestServer::HELP_DESK_DN))));
 $options->setOnServerReady(static function (): void {
     echo TestServer::READY . PHP_EOL;

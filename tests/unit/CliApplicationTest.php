@@ -22,6 +22,7 @@ use FreeDSx\LdapCli\Entry\NewEntry;
 use FreeDSx\LdapCli\Exception\AddFailedException;
 use FreeDSx\LdapCli\Exception\CliExceptionInterface;
 use FreeDSx\LdapCli\Exception\ConnectFailedException;
+use FreeDSx\LdapCli\Exception\EntryChangeFailedException;
 use FreeDSx\LdapCli\Exception\InvalidInputException;
 use FreeDSx\LdapCli\Exception\PasswordChangeFailedException;
 use FreeDSx\LdapCli\Exception\UnfinishedChangeException;
@@ -147,6 +148,23 @@ final class CliApplicationTest extends TestCase
                 $entry,
                 1,
                 new OperationException(),
+            ),
+            CliApplication::INCOMPLETE,
+        ];
+        yield 'the first change refused' => [
+            new EntryChangeFailedException(
+                'cn=amy,dc=example,dc=com',
+                'changed',
+                new OperationException(),
+            ),
+            Command::FAILURE,
+        ];
+        yield 'a later change refused' => [
+            new EntryChangeFailedException(
+                'cn=amy,dc=example,dc=com',
+                'changed',
+                new OperationException(),
+                1,
             ),
             CliApplication::INCOMPLETE,
         ];

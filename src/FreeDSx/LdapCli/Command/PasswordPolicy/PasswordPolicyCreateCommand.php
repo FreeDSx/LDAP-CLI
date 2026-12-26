@@ -24,14 +24,13 @@ use FreeDSx\LdapCli\Entry\PasswordPolicy\Setting\SettingRules;
 use FreeDSx\LdapCli\Entry\PasswordPolicy\Setting\SettingsText;
 use FreeDSx\LdapCli\Exception\InvalidInputException;
 use FreeDSx\LdapCli\Exception\RuntimeException;
-use FreeDSx\LdapCli\Output\ConfirmationPromptInterface;
+use FreeDSx\LdapCli\Output\Confirmation;
 use FreeDSx\LdapCli\Output\ErrorOutput;
 use FreeDSx\LdapCli\Output\PrintableText;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputArgument;
 use Symfony\Component\Console\Input\InputInterface;
-use Symfony\Component\Console\Input\InputOption;
 use Symfony\Component\Console\Output\OutputInterface;
 
 use function array_column;
@@ -57,14 +56,12 @@ class PasswordPolicyCreateCommand extends ServerCommand
 
     private const SETTINGS = 'settings';
 
-    private const YES = 'yes';
-
     public function __construct(
         SettingsReader $settings,
         ServerConnector $connector,
         private readonly SettingOptions $options,
         private readonly SettingRules $rules,
-        private readonly ConfirmationPromptInterface $prompt,
+        private readonly Confirmation $confirmation,
         private readonly PolicyCreator $policies,
     ) {
         parent::__construct(
@@ -86,14 +83,9 @@ class PasswordPolicyCreateCommand extends ServerCommand
                 InputArgument::IS_ARRAY,
                 'More settings as name=value, by the name of the attribute',
             )
-            ->addOption(
-                self::YES,
-                'y',
-                InputOption::VALUE_NONE,
-                'Create it without asking',
-            )
             ->addUsage('staff --min-length 14 --max-failures 5 --lockout-duration 15m')
             ->addUsage('staff --max-age 90d --expire-warning 7d pwdCheckQuality=strict');
+        $this->confirmation->defineOption($this->getDefinition());
         $this->options->define($this->getDefinition());
 
         parent::configure();
@@ -107,7 +99,7 @@ class PasswordPolicyCreateCommand extends ServerCommand
         $name = $input->getArgument(self::POLICY);
         $policy = PolicyReference::named($name);
         $settings = $this->settings($input);
-        $this->assertCanConfirm($input);
+        $this->confirmation->assertPossible($input);
         $connection = $this->resolveConnection(
             $input,
             $output,
@@ -118,10 +110,15 @@ class PasswordPolicyCreateCommand extends ServerCommand
             $settings,
             ErrorOutput::of($output),
         );
-        $this->confirm(
+        $isConfirmed = $this->confirmation->isConfirmed(
+            [],
+            'Create this password policy?',
             $input,
-            ErrorOutput::of($output),
+            $output,
         );
+        if (!$isConfirmed) {
+            throw new RuntimeException('The password policy was not created.');
+        }
 
         $this->policies->create(
             $this->connect($this->readBindPassword(
@@ -163,17 +160,6 @@ class PasswordPolicyCreateCommand extends ServerCommand
         return $settings;
     }
 
-    private function assertCanConfirm(InputInterface $input): void
-    {
-        if ($input->getOption(self::YES) === true || $this->prompt->isAvailable($input)) {
-            return;
-        }
-
-        throw new InvalidInputException(
-            'The settings can only be confirmed on a terminal, without -q or -n. Use --yes to create it without asking.',
-        );
-    }
-
     private function writeSettings(
         PolicyReference $policy,
         PolicySettings $settings,
@@ -192,23 +178,5 @@ class PasswordPolicyCreateCommand extends ServerCommand
             ),
             OutputInterface::OUTPUT_RAW,
         );
-    }
-
-    private function confirm(
-        InputInterface $input,
-        OutputInterface $output,
-    ): void {
-        if ($input->getOption(self::YES) === true) {
-            return;
-        }
-
-        $isConfirmed = $this->prompt->confirm(
-            'Create this password policy?',
-            $input,
-            $output,
-        );
-        if (!$isConfirmed) {
-            throw new RuntimeException('The password policy was not created.');
-        }
     }
 }

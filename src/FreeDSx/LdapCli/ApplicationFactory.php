@@ -19,10 +19,14 @@ use FreeDSx\LdapCli\Command\Group\GroupCreateCommand;
 use FreeDSx\LdapCli\Command\Group\GroupMembersAddCommand;
 use FreeDSx\LdapCli\Command\Group\GroupMembersCommand;
 use FreeDSx\LdapCli\Command\Group\GroupMembersRemoveCommand;
+use FreeDSx\LdapCli\Command\PasswordPolicy\PasswordPolicyAssignCommand;
 use FreeDSx\LdapCli\Command\PasswordPolicy\PasswordPolicyCreateCommand;
+use FreeDSx\LdapCli\Command\PasswordPolicy\PasswordPolicyDefaultCommand;
 use FreeDSx\LdapCli\Command\PasswordPolicy\PasswordPolicyEditCommand;
 use FreeDSx\LdapCli\Command\PasswordPolicy\PasswordPolicyListCommand;
 use FreeDSx\LdapCli\Command\PasswordPolicy\PasswordPolicyShowCommand;
+use FreeDSx\LdapCli\Command\PasswordPolicy\PasswordPolicyUnassignCommand;
+use FreeDSx\LdapCli\Command\PasswordPolicy\PasswordPolicyUsersCommand;
 use FreeDSx\LdapCli\Command\Profile\ProfileListCommand;
 use FreeDSx\LdapCli\Command\Profile\ProfileRemoveCommand;
 use FreeDSx\LdapCli\Command\Profile\ProfileSetCommand;
@@ -50,6 +54,7 @@ use FreeDSx\LdapCli\Entry\Group\GroupCreator;
 use FreeDSx\LdapCli\Entry\Group\MemberChanger;
 use FreeDSx\LdapCli\Entry\Group\MemberReader;
 use FreeDSx\LdapCli\Entry\LdifEntries;
+use FreeDSx\LdapCli\Entry\PasswordPolicy\PolicyAssigner;
 use FreeDSx\LdapCli\Entry\PasswordPolicy\PolicyChanger;
 use FreeDSx\LdapCli\Entry\PasswordPolicy\PolicyCreator;
 use FreeDSx\LdapCli\Entry\PasswordPolicy\PolicyReader;
@@ -58,6 +63,7 @@ use FreeDSx\LdapCli\Entry\PasswordPolicy\Setting\SettingRules;
 use FreeDSx\LdapCli\Entry\User\AccountChanger;
 use FreeDSx\LdapCli\Entry\User\UserCreator;
 use FreeDSx\LdapCli\File\PathTrust;
+use FreeDSx\LdapCli\Output\Confirmation;
 use FreeDSx\LdapCli\Output\ConsoleConfirmationPrompt;
 use FreeDSx\LdapCli\Output\FailureReporter;
 use FreeDSx\LdapCli\Password\ConsolePasswordPrompt;
@@ -103,7 +109,11 @@ class ApplicationFactory
             GroupMembersRemoveCommand::NAME => fn(): GroupMembersCommand => $this->makeGroupMembersCommand(
                 GroupMembersRemoveCommand::class,
             ),
+            PasswordPolicyAssignCommand::NAME => fn(): PasswordPolicyUsersCommand => $this->makePasswordPolicyUsersCommand(
+                PasswordPolicyAssignCommand::class,
+            ),
             PasswordPolicyCreateCommand::NAME => $this->makePasswordPolicyCreateCommand(...),
+            PasswordPolicyDefaultCommand::NAME => $this->makePasswordPolicyDefaultCommand(...),
             PasswordPolicyEditCommand::NAME => fn(): PasswordPolicyEditCommand => new PasswordPolicyEditCommand(
                 $this->makeSettingsReader(new ConsolePasswordPrompt(new QuestionHelper())),
                 new ServerConnector(new ClientFactory()),
@@ -122,6 +132,9 @@ class ApplicationFactory
                 new ServerConnector(new ClientFactory()),
                 new PolicyReader(),
                 new SettingRules(),
+            ),
+            PasswordPolicyUnassignCommand::NAME => fn(): PasswordPolicyUsersCommand => $this->makePasswordPolicyUsersCommand(
+                PasswordPolicyUnassignCommand::class,
             ),
             ProfileListCommand::NAME => fn(): ProfileListCommand => new ProfileListCommand(
                 $this->makeProfileStore(),
@@ -199,8 +212,39 @@ class ApplicationFactory
             new ServerConnector(new ClientFactory()),
             new SettingOptions(),
             new SettingRules(),
-            new ConsoleConfirmationPrompt($questions),
+            new Confirmation(new ConsoleConfirmationPrompt($questions)),
             new PolicyCreator(new EntryAdder()),
+        );
+    }
+
+    private function makePasswordPolicyDefaultCommand(): PasswordPolicyDefaultCommand
+    {
+        $questions = new QuestionHelper();
+        $policies = new PolicyReader();
+
+        return new PasswordPolicyDefaultCommand(
+            $this->makeSettingsReader(new ConsolePasswordPrompt($questions)),
+            new ServerConnector(new ClientFactory()),
+            $policies,
+            new PolicyAssigner($policies),
+            new Confirmation(new ConsoleConfirmationPrompt($questions)),
+        );
+    }
+
+    /**
+     * @param class-string<PasswordPolicyUsersCommand> $command
+     */
+    private function makePasswordPolicyUsersCommand(string $command): PasswordPolicyUsersCommand
+    {
+        $questions = new QuestionHelper();
+
+        return new $command(
+            $this->makeSettingsReader(new ConsolePasswordPrompt($questions)),
+            new ServerConnector(new ClientFactory()),
+            new LayoutOptions(),
+            new EntryResolver(new EntryFinder()),
+            new PolicyAssigner(new PolicyReader()),
+            new Confirmation(new ConsoleConfirmationPrompt($questions)),
         );
     }
 

@@ -26,15 +26,25 @@ use Throwable;
  */
 class EntryChangeFailedException extends ChangeFailedException
 {
+    /**
+     * @param int $changedBefore how many other entries the command had already changed
+     */
     public function __construct(
         public readonly string $dn,
         public readonly string $outcome,
         Throwable $reason,
+        public readonly int $changedBefore = 0,
     ) {
         parent::__construct(
             'The entry was not changed.',
             $reason,
         );
+    }
+
+    public function isUnchanged(): bool
+    {
+        return $this->changedBefore === 0
+            && parent::isUnchanged();
     }
 
     /**
