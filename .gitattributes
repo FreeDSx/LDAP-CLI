@@ -2,3 +2,6 @@
 
 # Shell scripts must always use LF so they run correctly in WSL2 and Linux containers
 *.sh text eol=lf
+
+# The expected text in the tests has the line endings of the file it is in
+*.php text eol=lf
