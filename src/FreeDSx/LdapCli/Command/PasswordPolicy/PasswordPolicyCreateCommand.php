@@ -34,6 +34,7 @@ use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Input\InputOption;
 use Symfony\Component\Console\Output\OutputInterface;
 
+use function array_column;
 use function array_map;
 use function implode;
 
@@ -152,7 +153,10 @@ class PasswordPolicyCreateCommand extends ServerCommand
         if ($problems !== []) {
             throw new InvalidInputException(implode(
                 ' ',
-                $problems,
+                array_column(
+                    $problems,
+                    'message',
+                ),
             ));
         }
 

@@ -111,6 +111,13 @@ final class PolicySettingsTest extends TestCase
                 'pwdMaxDelay' => '5',
             ] + self::STANDARD,
         ];
+        yield 'a shorter delay' => [
+            ['pwdMinDelay' => '1'],
+            [
+                'pwdMinDelay' => '1',
+                'pwdMaxDelay' => '1',
+            ] + self::STANDARD,
+        ];
         yield 'no longest delay' => [
             ['pwdMaxDelay' => null],
             [
@@ -128,6 +135,128 @@ final class PolicySettingsTest extends TestCase
                 'pwdMinDelay' => '1',
                 'pwdMaxDelay' => '30',
             ] + self::STANDARD,
+        ];
+    }
+
+    /**
+     * @param array<string, string> $stored
+     * @param array<string, string|null> $typed
+     * @param array<string, string|null> $changed
+     */
+    #[DataProvider('changeProvider')]
+    public function test_it_should_change_what_was_typed_and_what_has_to_follow(
+        array $stored,
+        array $typed,
+        array $changed,
+    ): void {
+        $before = PolicySettings::fromEntry(Entry::fromArray(
+            'cn=staff',
+            $stored,
+        ));
+
+        self::assertEquals(
+            $changed,
+            $before
+                ->with($typed)
+                ->changedSince($before),
+        );
+    }
+
+    /**
+     * @return iterable<string, array{array<string, string>, array<string, string|null>, array<string, string|null>}>
+     */
+    public static function changeProvider(): iterable
+    {
+        yield 'another value' => [
+            self::STANDARD,
+            ['pwdMinLength' => '14'],
+            ['pwdMinLength' => '14'],
+        ];
+        yield 'the same value' => [
+            self::STANDARD,
+            ['pwdMinLength' => '12'],
+            [],
+        ];
+        yield 'none' => [
+            self::STANDARD,
+            [
+                'pwdMinLength' => null,
+                'pwdMaxLength' => null,
+            ],
+            ['pwdMinLength' => null],
+        ];
+        yield 'failures while lockout is off' => [
+            self::STANDARD,
+            ['pwdMaxFailure' => '5'],
+            [
+                'pwdMaxFailure' => '5',
+                self::LOCKOUT => 'TRUE',
+            ],
+        ];
+        yield 'no failures while lockout is on' => [
+            [
+                'pwdMaxFailure' => '5',
+                self::LOCKOUT => 'TRUE',
+            ],
+            ['pwdMaxFailure' => null],
+            [
+                'pwdMaxFailure' => null,
+                self::LOCKOUT => 'FALSE',
+            ],
+        ];
+        yield 'no failures while nothing is said about lockout' => [
+            ['pwdMaxFailure' => '5'],
+            ['pwdMaxFailure' => null],
+            ['pwdMaxFailure' => null],
+        ];
+        yield 'a delay that does not grow' => [
+            self::STANDARD,
+            ['pwdMinDelay' => '1'],
+            [
+                'pwdMinDelay' => '1',
+                'pwdMaxDelay' => '1',
+            ],
+        ];
+        yield 'a delay above the longest' => [
+            [
+                'pwdMinDelay' => '1',
+                'pwdMaxDelay' => '4',
+            ],
+            ['pwdMinDelay' => '5'],
+            [
+                'pwdMinDelay' => '5',
+                'pwdMaxDelay' => '5',
+            ],
+        ];
+        yield 'a delay below the longest' => [
+            [
+                'pwdMinDelay' => '1',
+                'pwdMaxDelay' => '30',
+            ],
+            ['pwdMinDelay' => '5'],
+            ['pwdMinDelay' => '5'],
+        ];
+        yield 'no delay' => [
+            [
+                'pwdMinDelay' => '1',
+                'pwdMaxDelay' => '30',
+            ],
+            ['pwdMinDelay' => '0'],
+            [
+                'pwdMinDelay' => '0',
+                'pwdMaxDelay' => '0',
+            ],
+        ];
+        yield 'no longest delay' => [
+            [
+                'pwdMinDelay' => '1',
+                'pwdMaxDelay' => '30',
+            ],
+            ['pwdMaxDelay' => null],
+            [
+                'pwdMinDelay' => null,
+                'pwdMaxDelay' => null,
+            ],
         ];
     }
 

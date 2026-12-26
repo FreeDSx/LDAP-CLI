@@ -20,6 +20,7 @@ use FreeDSx\LdapCli\Command\Group\GroupMembersAddCommand;
 use FreeDSx\LdapCli\Command\Group\GroupMembersCommand;
 use FreeDSx\LdapCli\Command\Group\GroupMembersRemoveCommand;
 use FreeDSx\LdapCli\Command\PasswordPolicy\PasswordPolicyCreateCommand;
+use FreeDSx\LdapCli\Command\PasswordPolicy\PasswordPolicyEditCommand;
 use FreeDSx\LdapCli\Command\PasswordPolicy\PasswordPolicyListCommand;
 use FreeDSx\LdapCli\Command\PasswordPolicy\PasswordPolicyShowCommand;
 use FreeDSx\LdapCli\Command\Profile\ProfileListCommand;
@@ -49,6 +50,7 @@ use FreeDSx\LdapCli\Entry\Group\GroupCreator;
 use FreeDSx\LdapCli\Entry\Group\MemberChanger;
 use FreeDSx\LdapCli\Entry\Group\MemberReader;
 use FreeDSx\LdapCli\Entry\LdifEntries;
+use FreeDSx\LdapCli\Entry\PasswordPolicy\PolicyChanger;
 use FreeDSx\LdapCli\Entry\PasswordPolicy\PolicyCreator;
 use FreeDSx\LdapCli\Entry\PasswordPolicy\PolicyReader;
 use FreeDSx\LdapCli\Entry\PasswordPolicy\Setting\SettingOptions;
@@ -102,6 +104,14 @@ class ApplicationFactory
                 GroupMembersRemoveCommand::class,
             ),
             PasswordPolicyCreateCommand::NAME => $this->makePasswordPolicyCreateCommand(...),
+            PasswordPolicyEditCommand::NAME => fn(): PasswordPolicyEditCommand => new PasswordPolicyEditCommand(
+                $this->makeSettingsReader(new ConsolePasswordPrompt(new QuestionHelper())),
+                new ServerConnector(new ClientFactory()),
+                new SettingOptions(),
+                new SettingRules(),
+                new PolicyReader(),
+                new PolicyChanger(),
+            ),
             PasswordPolicyListCommand::NAME => fn(): PasswordPolicyListCommand => new PasswordPolicyListCommand(
                 $this->makeSettingsReader(new ConsolePasswordPrompt(new QuestionHelper())),
                 new ServerConnector(new ClientFactory()),

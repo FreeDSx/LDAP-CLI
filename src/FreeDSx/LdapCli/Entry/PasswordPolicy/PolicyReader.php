@@ -145,7 +145,7 @@ class PolicyReader
         string $dn,
         Throwable $reason,
     ): never {
-        if (ConfigDn::Shared->contains(new Dn($dn)) && PolicyAccessException::isCause($reason)) {
+        if (PolicyAccessException::isCause($dn, $reason)) {
             throw new PolicyAccessException($reason);
         }
 

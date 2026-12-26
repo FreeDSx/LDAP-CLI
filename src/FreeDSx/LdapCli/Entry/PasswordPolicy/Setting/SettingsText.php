@@ -41,7 +41,43 @@ class SettingsText
      */
     public static function lines(PolicySettings $settings): array
     {
-        $texts = self::texts($settings);
+        return self::aligned(self::texts($settings));
+    }
+
+    /**
+     * The old and the new value of what is different.
+     *
+     * @return list<string>
+     */
+    public static function changes(
+        PolicySettings $before,
+        PolicySettings $after,
+    ): array {
+        $texts = [];
+        foreach (PolicySetting::cases() as $setting) {
+            $old = self::storedText(
+                $before,
+                $setting,
+            );
+            $new = self::storedText(
+                $after,
+                $setting,
+            );
+            if ($old !== $new) {
+                $texts[$setting->label()] = "$old -> $new";
+            }
+        }
+
+        return self::aligned($texts);
+    }
+
+    /**
+     * @param array<string, string> $texts by label
+     *
+     * @return list<string>
+     */
+    private static function aligned(array $texts): array
+    {
         $width = max([
             0,
             ...array_map(
@@ -83,6 +119,28 @@ class SettingsText
         }
 
         return $texts;
+    }
+
+    /**
+     * Also says so when nothing is stored, or when what is stored is not enforced.
+     */
+    private static function storedText(
+        PolicySettings $settings,
+        PolicySetting $setting,
+    ): string {
+        $text = self::text(
+            $settings,
+            $setting,
+        );
+        if ($text !== null) {
+            return $text;
+        }
+
+        $value = $settings->value($setting);
+
+        return $value === null
+            ? 'not set'
+            : $setting->kind()->toText($value);
     }
 
     private static function text(

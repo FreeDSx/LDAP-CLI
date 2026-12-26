@@ -161,6 +161,99 @@ final class PasswordPolicyTest extends TestCase
         );
     }
 
+    public function test_it_should_change_a_policy_for_its_users(): void
+    {
+        $this->execute([
+            'password-policy:create',
+            'staff',
+            '--max-age=90d',
+            '--yes',
+        ]);
+
+        $changed = $this->execute([
+            'password-policy:edit',
+            'staff',
+            '--min-length=14',
+            '--max-age=none',
+        ]);
+        $refused = $this->createEntry([
+            'dn: uid=amy,dc=example,dc=com',
+            'objectClass: inetOrgPerson',
+            'cn: Amy',
+            'sn: Lee',
+            'freeDSxPasswordPolicy: ' . self::STAFF,
+            'userPassword: thirteen-char',
+        ]);
+
+        self::assertSame(
+            'Changed ' . self::STAFF . "\n"
+            . "  Minimum length  12 -> 14\n"
+            . "  Maximum age     90 days -> not set\n",
+            $changed->getOutput(),
+        );
+        self::assertStringContainsString(
+            'constraintViolation (19)',
+            $refused->getErrorOutput(),
+        );
+        self::assertNull($this->server->find(self::STAFF)?->get('pwdMaxAge'));
+    }
+
+    public function test_it_should_change_a_policy_that_is_not_shared(): void
+    {
+        $dn = 'cn=contractors,dc=example,dc=com';
+        $this->createEntry([
+            "dn: $dn",
+            'objectClass: device',
+            'objectClass: pwdPolicy',
+            'cn: contractors',
+            'pwdAttribute: userPassword',
+            'pwdMinLength: 8',
+        ]);
+
+        $process = $this->execute([
+            'password-policy:edit',
+            $dn,
+            '--min-length=14',
+        ]);
+
+        self::assertSame(
+            "Changed $dn\n  Minimum length  8 -> 14\n",
+            $process->getOutput(),
+        );
+        self::assertSame(
+            ['14'],
+            $this->server
+                ->find($dn)
+                ?->get('pwdMinLength')
+                ?->getValues(),
+        );
+    }
+
+    public function test_it_should_not_change_a_policy_when_the_stored_settings_contradict_it(): void
+    {
+        $this->execute([
+            'password-policy:create',
+            'staff',
+            '--yes',
+        ]);
+
+        $process = $this->execute([
+            'password-policy:edit',
+            'staff',
+            '--max-length=8',
+        ]);
+
+        self::assertSame(
+            "--min-length (currently 12) cannot be more than --max-length. Nothing was changed.\n",
+            $process->getErrorOutput(),
+        );
+        self::assertSame(
+            1,
+            $process->getExitCode(),
+        );
+        self::assertNull($this->server->find(self::STAFF)?->get('pwdMaxLength'));
+    }
+
     public function test_it_should_list_the_shared_policies(): void
     {
         $this->execute([
@@ -326,6 +419,13 @@ final class PasswordPolicyTest extends TestCase
                 'password-policy:create',
                 'staff',
                 '--yes',
+            ],
+        ];
+        yield 'edit' => [
+            [
+                'password-policy:edit',
+                'default',
+                '--min-length=14',
             ],
         ];
         yield 'list' => [['password-policy:list']];

@@ -41,15 +41,18 @@ class SettingRules
         [PolicySetting::SafeModify, PolicySetting::AllowUserChange, 'FALSE'],
     ];
 
+    /**
+     * The lower and the upper one, and what turns them on.
+     */
     private const NOT_ABOVE = [
-        [PolicySetting::MinLength, PolicySetting::MaxLength],
-        [PolicySetting::MinAge, PolicySetting::MaxAge],
-        [PolicySetting::MaxFailures, PolicySetting::MaxRecordedFailures],
+        [PolicySetting::MinLength, PolicySetting::MaxLength, PolicySetting::CheckQuality],
+        [PolicySetting::MinAge, PolicySetting::MaxAge, PolicySetting::AllowUserChange],
+        [PolicySetting::MaxFailures, PolicySetting::MaxRecordedFailures, PolicySetting::Lockout],
         [PolicySetting::MinDelay, PolicySetting::MaxDelay],
     ];
 
     /**
-     * @return list<string>
+     * @return list<SettingProblem>
      */
     public function problems(PolicySettings $settings): array
     {
@@ -61,20 +64,26 @@ class SettingRules
     }
 
     /**
-     * @return list<string>
+     * @return list<SettingProblem>
      */
     private function withoutEffect(PolicySettings $settings): array
     {
         $problems = [];
         foreach (self::NEEDED_BY as [$setting, $needed]) {
             if ($settings->isInEffect($setting) && !$settings->isInEffect($needed)) {
-                $problems[] = "{$settings->describe($setting)} has no effect without {$needed->typedAs()}.";
+                $problems[] = new SettingProblem(
+                    [$setting, $needed],
+                    "{$settings->describe($setting)} has no effect without {$needed->typedAs()}.",
+                );
             }
         }
         foreach (self::TURNED_OFF_BY as [$setting, $other, $value]) {
             if ($settings->isInEffect($setting) && $settings->value($other) === $value) {
-                $problems[] = "{$settings->describe($setting)} has no effect with "
-                    . "$other->value={$other->kind()->toText($value)}.";
+                $problems[] = new SettingProblem(
+                    [$setting, $other],
+                    "{$settings->describe($setting)} has no effect with "
+                        . "$other->value={$other->kind()->toText($value)}.",
+                );
             }
         }
 
@@ -82,14 +91,19 @@ class SettingRules
     }
 
     /**
-     * @return list<string>
+     * @return list<SettingProblem>
      */
     private function contradictions(PolicySettings $settings): array
     {
         $problems = [];
-        foreach (self::NOT_ABOVE as [$lower, $upper]) {
+        foreach (self::NOT_ABOVE as $involved) {
+            [$lower, $upper] = $involved;
+
             if ($settings->isInEffect($upper) && $settings->number($lower) > $settings->number($upper)) {
-                $problems[] = "{$settings->describe($lower)} cannot be more than {$settings->describe($upper)}.";
+                $problems[] = new SettingProblem(
+                    $involved,
+                    "{$settings->describe($lower)} cannot be more than {$settings->describe($upper)}.",
+                );
             }
         }
 
@@ -97,7 +111,10 @@ class SettingRules
         $warning = PolicySetting::ExpireWarning;
 
         if ($settings->isInEffect($maxAge) && $settings->number($warning) >= $settings->number($maxAge)) {
-            $problems[] = "{$settings->describe($warning)} has to be less than {$settings->describe($maxAge)}.";
+            $problems[] = new SettingProblem(
+                [$warning, $maxAge],
+                "{$settings->describe($warning)} has to be less than {$settings->describe($maxAge)}.",
+            );
         }
 
         return $problems;
@@ -106,7 +123,7 @@ class SettingRules
     /**
      * The combinations that leave a user with no way to go on.
      *
-     * @return list<string>
+     * @return list<SettingProblem>
      */
     private function traps(PolicySettings $settings): array
     {
@@ -115,11 +132,17 @@ class SettingRules
         $canChange = $settings->value(PolicySetting::AllowUserChange) !== 'FALSE';
 
         if ($isChecked && $settings->value(PolicySetting::MaxLength) === '0') {
-            $problems[] = 'With --max-length 0, every new password is refused. Use none for no limit.';
+            $problems[] = new SettingProblem(
+                [PolicySetting::MaxLength, PolicySetting::CheckQuality],
+                'With --max-length 0, every new password is refused. Use none for no limit.',
+            );
         }
         if (!$canChange && $settings->isInEffect(PolicySetting::MustChange)) {
-            $problems[] = 'With --must-change and pwdAllowUserChange=no, users have to change a password '
-                . 'that they are not allowed to change.';
+            $problems[] = new SettingProblem(
+                [PolicySetting::MustChange, PolicySetting::AllowUserChange],
+                'With --must-change and pwdAllowUserChange=no, users have to change a password '
+                    . 'that they are not allowed to change.',
+            );
         }
 
         return $problems;

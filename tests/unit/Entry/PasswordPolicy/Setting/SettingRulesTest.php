@@ -19,6 +19,8 @@ use FreeDSx\LdapCli\Entry\PasswordPolicy\Setting\SettingRules;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
+use function array_column;
+
 final class SettingRulesTest extends TestCase
 {
     private SettingRules $subject;
@@ -246,9 +248,12 @@ final class SettingRulesTest extends TestCase
      */
     private function problems(array $values): array
     {
-        return $this->subject->problems(PolicySettings::fromEntry(Entry::fromArray(
-            'cn=staff',
-            $values,
-        )));
+        return array_column(
+            $this->subject->problems(PolicySettings::fromEntry(Entry::fromArray(
+                'cn=staff',
+                $values,
+            ))),
+            'message',
+        );
     }
 }

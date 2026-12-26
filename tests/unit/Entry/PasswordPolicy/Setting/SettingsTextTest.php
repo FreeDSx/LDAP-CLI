@@ -118,4 +118,34 @@ final class SettingsTextTest extends TestCase
             SettingsText::lines(PolicySettings::startingWith(['pwdMinLength' => '14'])),
         );
     }
+
+    public function test_it_should_write_the_old_and_new_value_of_what_changed(): void
+    {
+        $before = PolicySettings::fromEntry(Entry::fromArray(
+            'cn=staff',
+            [
+                'pwdMinLength' => '12',
+                'pwdMaxAge' => '0',
+                'pwdMaxIdle' => '86400',
+            ],
+        ));
+
+        self::assertSame(
+            [
+                '  Minimum length          12 -> 0',
+                '  Maximum age             0 seconds -> not set',
+                '  Lockout after failures  not set -> yes',
+                '  Failures to lock out    not set -> 5',
+                '  Lockout duration        not set -> until unlocked with user:unlock',
+            ],
+            SettingsText::changes(
+                $before,
+                $before->with([
+                    'pwdMinLength' => '0',
+                    'pwdMaxAge' => null,
+                    'pwdMaxFailure' => '5',
+                ]),
+            ),
+        );
+    }
 }

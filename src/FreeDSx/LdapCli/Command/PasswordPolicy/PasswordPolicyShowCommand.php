@@ -19,6 +19,7 @@ use FreeDSx\LdapCli\Connection\Settings\SettingsReader;
 use FreeDSx\LdapCli\Entry\PasswordPolicy\PolicyReader;
 use FreeDSx\LdapCli\Entry\PasswordPolicy\PolicyReference;
 use FreeDSx\LdapCli\Entry\PasswordPolicy\Setting\PolicySettings;
+use FreeDSx\LdapCli\Entry\PasswordPolicy\Setting\SettingProblem;
 use FreeDSx\LdapCli\Entry\PasswordPolicy\Setting\SettingRules;
 use FreeDSx\LdapCli\Entry\PasswordPolicy\Setting\SettingsText;
 use FreeDSx\LdapCli\Output\ErrorOutput;
@@ -106,7 +107,7 @@ class PasswordPolicyShowCommand extends ServerCommand
         );
         $this->write(
             array_map(
-                static fn(string $problem): string => "Note: $problem",
+                static fn(SettingProblem $problem): string => "Note: $problem->message",
                 $this->rules->problems($settings),
             ),
             ErrorOutput::of($output),

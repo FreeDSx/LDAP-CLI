@@ -62,7 +62,7 @@ readonly class PolicyCreator
                 [new NewEntry($entry)],
             ));
         } catch (AddFailedException $e) {
-            if (PolicyAccessException::isCause($e->reason)) {
+            if (PolicyAccessException::isCause($policy->dn, $e->reason)) {
                 throw new PolicyAccessException($e);
             }
 

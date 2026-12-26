@@ -237,6 +237,27 @@ already exists, `password-policy:show` points them out.
 Only the manager of the server can use these commands for shared policies. Give `password-policy:show` a full DN for a
 policy that is kept somewhere else.
 
+## password-policy:edit
+
+Change some settings of a password policy. They are given in the same way as for
+[password-policy:create](#password-policycreate-password-policylist-and-password-policyshow):
+
+```bash
+bin/freedsx-ldap password-policy:edit staff --max-age 90d --expire-warning 7d
+bin/freedsx-ldap password-policy:edit staff --max-age none --expire-warning none
+```
+
+You are not asked first. The change applies at once to everyone who has the policy. The default policy is the one of
+every user who was not given another.
+
+Settings you leave out stay as they are, except for a few that have to follow. Lockout is turned on or off with
+`--max-failures`, and `--min-delay` can also change the longest delay. The old and new values of everything that changed
+are shown.
+
+A change is refused if it does not work together with the settings the policy already has.
+
+Only the manager of the server can change shared policies. Give a full DN for a policy that is kept somewhere else.
+
 ## profile:set, profile:list and profile:remove
 
 Save the connection settings for a server under a name:

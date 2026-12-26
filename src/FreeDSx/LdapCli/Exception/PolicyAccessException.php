@@ -13,8 +13,10 @@ declare(strict_types=1);
 
 namespace FreeDSx\LdapCli\Exception;
 
+use FreeDSx\Ldap\Entry\Dn;
 use FreeDSx\Ldap\Exception\OperationException;
 use FreeDSx\Ldap\Operation\ResultCode;
+use FreeDSx\Ldap\Server\Configuration\Directory\ConfigDn;
 use Throwable;
 
 /**
@@ -35,9 +37,12 @@ class PolicyAccessException extends RuntimeException
         );
     }
 
-    public static function isCause(Throwable $reason): bool
-    {
+    public static function isCause(
+        string $dn,
+        Throwable $reason,
+    ): bool {
         return $reason instanceof OperationException
-            && $reason->getCode() === ResultCode::INSUFFICIENT_ACCESS_RIGHTS;
+            && $reason->getCode() === ResultCode::INSUFFICIENT_ACCESS_RIGHTS
+            && ConfigDn::Shared->contains(new Dn($dn));
     }
 }
