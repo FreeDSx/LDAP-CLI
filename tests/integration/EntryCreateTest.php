@@ -17,12 +17,13 @@ use FreeDSx\LdapCli\Connection\Settings\Source\EnvironmentSource;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Process\Process;
 use Tests\Support\FreeDSx\LdapCli\CliProcess;
+use Tests\Support\FreeDSx\LdapCli\ServerTestTrait;
 use Tests\Support\FreeDSx\LdapCli\TestServer;
-
-use const PHP_OS_FAMILY;
 
 final class EntryCreateTest extends TestCase
 {
+    use ServerTestTrait;
+
     private const BASE = [
         'dc=example,dc=com',
         'objectClass=domain',
@@ -44,22 +45,9 @@ final class EntryCreateTest extends TestCase
         objectClass: organizationalUnit
         LDIF;
 
-    private TestServer $server;
-
     protected function setUp(): void
     {
-        if (PHP_OS_FAMILY === 'Windows') {
-            self::markTestSkipped('The server does not run on Windows.');
-        }
-
-        $this->server = TestServer::start(TestServer::UNIX);
-    }
-
-    protected function tearDown(): void
-    {
-        if (isset($this->server)) {
-            $this->server->stop();
-        }
+        $this->startServer();
     }
 
     public function test_it_should_create_an_entry_from_arguments(): void
@@ -157,10 +145,6 @@ final class EntryCreateTest extends TestCase
 
     public function test_it_should_ask_for_the_bind_and_new_passwords_on_a_terminal(): void
     {
-        if (!Process::isPtySupported()) {
-            self::markTestSkipped('No terminal can be opened.');
-        }
-
         $this->create(self::BASE);
         $process = CliProcess::runOnTerminal(
             [
@@ -203,13 +187,12 @@ final class EntryCreateTest extends TestCase
         string $password = TestServer::MANAGER_PASSWORD,
         string $bindDn = TestServer::MANAGER_DN,
     ): Process {
-        return CliProcess::run(
+        return $this->execute(
             [
                 'entry:create',
                 ...$arguments,
             ],
             [
-                EnvironmentSource::URI => $this->server->uri,
                 EnvironmentSource::BIND_DN => $bindDn,
                 EnvironmentSource::PASSWORD => $password,
             ],

@@ -18,13 +18,13 @@ use FreeDSx\LdapCli\Connection\Settings\Source\EnvironmentSource;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Process\Process;
-use Tests\Support\FreeDSx\LdapCli\CliProcess;
+use Tests\Support\FreeDSx\LdapCli\ServerTestTrait;
 use Tests\Support\FreeDSx\LdapCli\TestServer;
-
-use const PHP_OS_FAMILY;
 
 final class UserStateTest extends TestCase
 {
+    use ServerTestTrait;
+
     private const AMY = 'uid=amy,ou=staff,dc=example,dc=com';
 
     private const HELP_DESK = [
@@ -37,15 +37,9 @@ final class UserStateTest extends TestCase
         EnvironmentSource::PASSWORD => 'bob-secret',
     ];
 
-    private TestServer $server;
-
     protected function setUp(): void
     {
-        if (PHP_OS_FAMILY === 'Windows') {
-            self::markTestSkipped('The server does not run on Windows.');
-        }
-
-        $this->server = TestServer::start(TestServer::UNIX);
+        $this->startServer();
         $this->server->changeDefaultPolicy(
             Change::replace(
                 'pwdLockout',
@@ -87,13 +81,6 @@ final class UserStateTest extends TestCase
                 userPassword: bob-secret
                 LDIF,
         );
-    }
-
-    protected function tearDown(): void
-    {
-        if (isset($this->server)) {
-            $this->server->stop();
-        }
     }
 
     /**
@@ -332,26 +319,6 @@ final class UserStateTest extends TestCase
                 '--base-dn=dc=example,dc=com',
             ],
             $identity,
-        );
-    }
-
-    /**
-     * @param list<string> $arguments
-     * @param array<string, string> $environment
-     */
-    private function execute(
-        array $arguments,
-        array $environment = [],
-        string $input = '',
-    ): Process {
-        return CliProcess::run(
-            $arguments,
-            $environment + [
-                EnvironmentSource::URI => $this->server->uri,
-                EnvironmentSource::BIND_DN => TestServer::MANAGER_DN,
-                EnvironmentSource::PASSWORD => TestServer::MANAGER_PASSWORD,
-            ],
-            $input,
         );
     }
 }

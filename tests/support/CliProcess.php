@@ -14,6 +14,7 @@ declare(strict_types=1);
 namespace Tests\Support\FreeDSx\LdapCli;
 
 use FreeDSx\LdapCli\Connection\Settings\Source\EnvironmentSource;
+use PHPUnit\Framework\Assert;
 use Symfony\Component\Process\Process;
 
 use const PHP_BINARY;
@@ -55,6 +56,10 @@ final class CliProcess
         array $arguments,
         string $typed,
     ): Process {
+        if (!Process::isPtySupported()) {
+            Assert::markTestSkipped('No terminal can be opened.');
+        }
+
         $process = self::create($arguments);
         $process->setPty(true);
         $process->setInput($typed);

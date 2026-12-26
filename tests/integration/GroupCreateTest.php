@@ -16,28 +16,21 @@ namespace Tests\Integration\FreeDSx\LdapCli;
 use FreeDSx\LdapCli\Connection\Settings\Source\EnvironmentSource;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Process\Process;
-use Tests\Support\FreeDSx\LdapCli\CliProcess;
+use Tests\Support\FreeDSx\LdapCli\ServerTestTrait;
 use Tests\Support\FreeDSx\LdapCli\TemporaryDirectory;
-use Tests\Support\FreeDSx\LdapCli\TestServer;
-
-use const PHP_OS_FAMILY;
 
 final class GroupCreateTest extends TestCase
 {
+    use ServerTestTrait;
+
     private const DEVELOPERS = 'cn=developers,ou=groups,dc=example,dc=com';
 
     private TemporaryDirectory $directory;
 
-    private TestServer $server;
-
     protected function setUp(): void
     {
-        if (PHP_OS_FAMILY === 'Windows') {
-            self::markTestSkipped('The server does not run on Windows.');
-        }
-
+        $this->startServer();
         $this->directory = TemporaryDirectory::create();
-        $this->server = TestServer::start(TestServer::UNIX);
         $this->execute(
             [
                 'entry:create',
@@ -55,9 +48,6 @@ final class GroupCreateTest extends TestCase
 
     protected function tearDown(): void
     {
-        if (isset($this->server)) {
-            $this->server->stop();
-        }
         if (isset($this->directory)) {
             $this->directory->remove();
         }
@@ -65,14 +55,17 @@ final class GroupCreateTest extends TestCase
 
     public function test_it_should_create_a_group_without_members_where_the_profile_says(): void
     {
-        $this->execute([
-            'profile:set',
-            'default',
-            '--uri',
-            $this->server->uri,
-            '--base-dn=dc=example,dc=com',
-            '--groups-path=ou=groups',
-        ]);
+        $this->execute(
+            [
+                'profile:set',
+                'default',
+                '--uri',
+                $this->server->uri,
+                '--base-dn=dc=example,dc=com',
+                '--groups-path=ou=groups',
+            ],
+            ['XDG_CONFIG_HOME' => $this->directory->path],
+        );
 
         $process = $this->execute(
             [
@@ -81,7 +74,10 @@ final class GroupCreateTest extends TestCase
                 'ou=Engineering',
                 '--description=Development team',
             ],
-            [EnvironmentSource::URI => ''],
+            [
+                EnvironmentSource::URI => '',
+                'XDG_CONFIG_HOME' => $this->directory->path,
+            ],
         );
 
         self::assertSame(
@@ -236,27 +232,6 @@ final class GroupCreateTest extends TestCase
                 cn: Bob
                 sn: Lee
                 LDIF,
-        );
-    }
-
-    /**
-     * @param list<string> $arguments
-     * @param array<string, string> $environment
-     */
-    private function execute(
-        array $arguments,
-        array $environment = [],
-        string $input = '',
-    ): Process {
-        return CliProcess::run(
-            $arguments,
-            $environment + [
-                EnvironmentSource::URI => $this->server->uri,
-                EnvironmentSource::BIND_DN => TestServer::MANAGER_DN,
-                EnvironmentSource::PASSWORD => TestServer::MANAGER_PASSWORD,
-                'XDG_CONFIG_HOME' => $this->directory->path,
-            ],
-            $input,
         );
     }
 }

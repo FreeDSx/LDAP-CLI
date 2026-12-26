@@ -18,13 +18,14 @@ use FreeDSx\LdapCli\Connection\Settings\Source\EnvironmentSource;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Process\Process;
 use Tests\Support\FreeDSx\LdapCli\CliProcess;
+use Tests\Support\FreeDSx\LdapCli\ServerTestTrait;
 use Tests\Support\FreeDSx\LdapCli\TemporaryDirectory;
 use Tests\Support\FreeDSx\LdapCli\TestServer;
 
-use const PHP_OS_FAMILY;
-
 final class UserCreateTest extends TestCase
 {
+    use ServerTestTrait;
+
     private const AMY = 'uid=amy,ou=staff,dc=example,dc=com';
 
     private const NAMES = [
@@ -39,16 +40,10 @@ final class UserCreateTest extends TestCase
 
     private TemporaryDirectory $directory;
 
-    private TestServer $server;
-
     protected function setUp(): void
     {
-        if (PHP_OS_FAMILY === 'Windows') {
-            self::markTestSkipped('The server does not run on Windows.');
-        }
-
+        $this->startServer();
         $this->directory = TemporaryDirectory::create();
-        $this->server = TestServer::start(TestServer::UNIX);
         $this->execute([
             'entry:create',
             'dc=example,dc=com',
@@ -63,9 +58,6 @@ final class UserCreateTest extends TestCase
 
     protected function tearDown(): void
     {
-        if (isset($this->server)) {
-            $this->server->stop();
-        }
         if (isset($this->directory)) {
             $this->directory->remove();
         }
@@ -73,13 +65,16 @@ final class UserCreateTest extends TestCase
 
     public function test_it_should_create_a_user_where_the_profile_says_who_can_log_in_by_username(): void
     {
-        $this->execute([
-            'profile:set',
-            'default',
-            '--uri',
-            $this->server->uri,
-            ...self::LOCATION,
-        ]);
+        $this->execute(
+            [
+                'profile:set',
+                'default',
+                '--uri',
+                $this->server->uri,
+                ...self::LOCATION,
+            ],
+            ['XDG_CONFIG_HOME' => $this->directory->path],
+        );
 
         $process = $this->execute(
             [
@@ -94,7 +89,10 @@ final class UserCreateTest extends TestCase
                     "amy-secret\n",
                 ),
             ],
-            [EnvironmentSource::URI => ''],
+            [
+                EnvironmentSource::URI => '',
+                'XDG_CONFIG_HOME' => $this->directory->path,
+            ],
         );
 
         self::assertSame(
@@ -211,10 +209,6 @@ final class UserCreateTest extends TestCase
 
     public function test_it_should_ask_for_the_new_password_twice_on_a_terminal(): void
     {
-        if (!Process::isPtySupported()) {
-            self::markTestSkipped('No terminal can be opened.');
-        }
-
         $process = CliProcess::runOnTerminal(
             [
                 'user:create',
@@ -276,24 +270,5 @@ final class UserCreateTest extends TestCase
             ...$location,
             '--no-password',
         ]);
-    }
-
-    /**
-     * @param list<string> $arguments
-     * @param array<string, string> $environment
-     */
-    private function execute(
-        array $arguments,
-        array $environment = [],
-    ): Process {
-        return CliProcess::run(
-            $arguments,
-            $environment + [
-                EnvironmentSource::URI => $this->server->uri,
-                EnvironmentSource::BIND_DN => TestServer::MANAGER_DN,
-                EnvironmentSource::PASSWORD => TestServer::MANAGER_PASSWORD,
-                'XDG_CONFIG_HOME' => $this->directory->path,
-            ],
-        );
     }
 }

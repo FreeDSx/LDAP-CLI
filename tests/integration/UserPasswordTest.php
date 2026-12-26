@@ -19,15 +19,16 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Process\Process;
 use Tests\Support\FreeDSx\LdapCli\CliProcess;
+use Tests\Support\FreeDSx\LdapCli\ServerTestTrait;
 use Tests\Support\FreeDSx\LdapCli\TemporaryDirectory;
 use Tests\Support\FreeDSx\LdapCli\TestServer;
 
 use function preg_match;
 
-use const PHP_OS_FAMILY;
-
 final class UserPasswordTest extends TestCase
 {
+    use ServerTestTrait;
+
     private const AMY = 'uid=amy,ou=staff,dc=example,dc=com';
 
     private const CHANGED = 'Changed the password of ' . self::AMY . "\n";
@@ -36,16 +37,10 @@ final class UserPasswordTest extends TestCase
 
     private TemporaryDirectory $directory;
 
-    private TestServer $server;
-
     protected function setUp(): void
     {
-        if (PHP_OS_FAMILY === 'Windows') {
-            self::markTestSkipped('The server does not run on Windows.');
-        }
-
+        $this->startServer();
         $this->directory = TemporaryDirectory::create();
-        $this->server = TestServer::start(TestServer::UNIX);
         $this->server->changeDefaultPolicy(
             Change::replace(
                 'pwdMinLength',
@@ -84,9 +79,6 @@ final class UserPasswordTest extends TestCase
 
     protected function tearDown(): void
     {
-        if (isset($this->server)) {
-            $this->server->stop();
-        }
         if (isset($this->directory)) {
             $this->directory->remove();
         }
@@ -258,10 +250,6 @@ final class UserPasswordTest extends TestCase
 
     public function test_it_should_ask_for_the_new_password_on_a_terminal(): void
     {
-        if (!Process::isPtySupported()) {
-            self::markTestSkipped('No terminal can be opened.');
-        }
-
         $process = CliProcess::runOnTerminal(
             [
                 'user:password',
@@ -318,25 +306,5 @@ final class UserPasswordTest extends TestCase
                 $password,
             ),
         ]);
-    }
-
-    /**
-     * @param list<string> $arguments
-     * @param array<string, string> $environment
-     */
-    private function execute(
-        array $arguments,
-        array $environment = [],
-        string $input = '',
-    ): Process {
-        return CliProcess::run(
-            $arguments,
-            $environment + [
-                EnvironmentSource::URI => $this->server->uri,
-                EnvironmentSource::BIND_DN => TestServer::MANAGER_DN,
-                EnvironmentSource::PASSWORD => TestServer::MANAGER_PASSWORD,
-            ],
-            $input,
-        );
     }
 }

@@ -13,32 +13,15 @@ declare(strict_types=1);
 
 namespace Tests\Integration\FreeDSx\LdapCli;
 
-use FreeDSx\LdapCli\Connection\Settings\Source\EnvironmentSource;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Process\Process;
-use Tests\Support\FreeDSx\LdapCli\CliProcess;
+use Tests\Support\FreeDSx\LdapCli\ServerTestTrait;
 use Tests\Support\FreeDSx\LdapCli\TestServer;
-
-use const PHP_OS_FAMILY;
 
 final class EncryptedConnectionTest extends TestCase
 {
-    private TestServer $server;
-
-    protected function setUp(): void
-    {
-        if (PHP_OS_FAMILY === 'Windows') {
-            self::markTestSkipped('The server does not run on Windows.');
-        }
-    }
-
-    protected function tearDown(): void
-    {
-        if (isset($this->server)) {
-            $this->server->stop();
-        }
-    }
+    use ServerTestTrait;
 
     /**
      * @param list<string> $options
@@ -49,7 +32,7 @@ final class EncryptedConnectionTest extends TestCase
         array $options,
         string $untrustedMessage,
     ): void {
-        $this->server = TestServer::start($transport);
+        $this->startServer($transport);
 
         $untrusted = $this->create($options);
         $isCreatedUntrusted = $this->server->find(TestServer::BASE_DN) !== null;
@@ -97,18 +80,11 @@ final class EncryptedConnectionTest extends TestCase
      */
     private function create(array $options): Process
     {
-        return CliProcess::run(
-            [
-                'entry:create',
-                TestServer::BASE_DN,
-                'objectClass=domain',
-                ...$options,
-            ],
-            [
-                EnvironmentSource::URI => $this->server->uri,
-                EnvironmentSource::BIND_DN => TestServer::MANAGER_DN,
-                EnvironmentSource::PASSWORD => TestServer::MANAGER_PASSWORD,
-            ],
-        );
+        return $this->execute([
+            'entry:create',
+            TestServer::BASE_DN,
+            'objectClass=domain',
+            ...$options,
+        ]);
     }
 }

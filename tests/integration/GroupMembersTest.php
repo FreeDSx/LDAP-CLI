@@ -13,17 +13,15 @@ declare(strict_types=1);
 
 namespace Tests\Integration\FreeDSx\LdapCli;
 
-use FreeDSx\LdapCli\Connection\Settings\Source\EnvironmentSource;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Process\Process;
-use Tests\Support\FreeDSx\LdapCli\CliProcess;
-use Tests\Support\FreeDSx\LdapCli\TestServer;
-
-use const PHP_OS_FAMILY;
+use Tests\Support\FreeDSx\LdapCli\ServerTestTrait;
 
 final class GroupMembersTest extends TestCase
 {
+    use ServerTestTrait;
+
     private const DEVELOPERS = 'cn=developers,dc=example,dc=com';
 
     private const AMY = 'uid=amy,dc=example,dc=com';
@@ -34,21 +32,15 @@ final class GroupMembersTest extends TestCase
 
     private const MORE_THAN_ONE_ANSWER = 1501;
 
-    private TestServer $server;
-
     protected function setUp(): void
     {
-        if (PHP_OS_FAMILY === 'Windows') {
-            self::markTestSkipped('The server does not run on Windows.');
-        }
-
-        $this->server = TestServer::start(TestServer::UNIX);
+        $this->startServer();
         $this->execute(
             [
                 'entry:create',
                 '--ldif=-',
             ],
-            <<<'LDIF'
+            input: <<<'LDIF'
                 dn: dc=example,dc=com
                 objectClass: domain
 
@@ -71,13 +63,6 @@ final class GroupMembersTest extends TestCase
                 member: uid=amy,dc=example,dc=com
                 LDIF,
         );
-    }
-
-    protected function tearDown(): void
-    {
-        if (isset($this->server)) {
-            $this->server->stop();
-        }
     }
 
     public function test_it_should_add_members_who_are_not_in_the_group_yet(): void
@@ -189,7 +174,7 @@ final class GroupMembersTest extends TestCase
                 'entry:create',
                 '--ldif=-',
             ],
-            "{$entries}dn: cn=everyone,dc=example,dc=com\nobjectClass: groupOfNames\n$members",
+            input: "{$entries}dn: cn=everyone,dc=example,dc=com\nobjectClass: groupOfNames\n$members",
         );
         self::assertSame(
             '',
@@ -315,7 +300,7 @@ final class GroupMembersTest extends TestCase
                 ...$arguments,
                 '--base-dn=dc=example,dc=com',
             ],
-            $input,
+            input: $input,
         );
     }
 
@@ -328,23 +313,5 @@ final class GroupMembersTest extends TestCase
             ->find(self::DEVELOPERS)
             ?->get('member')
             ?->getValues() ?? [];
-    }
-
-    /**
-     * @param list<string> $arguments
-     */
-    private function execute(
-        array $arguments,
-        string $input = '',
-    ): Process {
-        return CliProcess::run(
-            $arguments,
-            [
-                EnvironmentSource::URI => $this->server->uri,
-                EnvironmentSource::BIND_DN => TestServer::MANAGER_DN,
-                EnvironmentSource::PASSWORD => TestServer::MANAGER_PASSWORD,
-            ],
-            $input,
-        );
     }
 }

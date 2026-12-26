@@ -18,13 +18,14 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Process\Process;
 use Tests\Support\FreeDSx\LdapCli\CliProcess;
+use Tests\Support\FreeDSx\LdapCli\ServerTestTrait;
 use Tests\Support\FreeDSx\LdapCli\TemporaryDirectory;
 use Tests\Support\FreeDSx\LdapCli\TestServer;
 
-use const PHP_OS_FAMILY;
-
 final class ProfileTest extends TestCase
 {
+    use ServerTestTrait;
+
     private const URI = 'ldaps://ldap.example.com';
 
     private const UNREACHABLE = 'ldaps://127.0.0.1:1';
@@ -37,8 +38,6 @@ final class ProfileTest extends TestCase
 
     private TemporaryDirectory $directory;
 
-    private TestServer $server;
-
     protected function setUp(): void
     {
         $this->directory = TemporaryDirectory::create();
@@ -46,9 +45,6 @@ final class ProfileTest extends TestCase
 
     protected function tearDown(): void
     {
-        if (isset($this->server)) {
-            $this->server->stop();
-        }
         $this->directory->remove();
     }
 
@@ -133,11 +129,7 @@ final class ProfileTest extends TestCase
 
     public function test_it_should_create_an_entry_with_only_the_default_profile(): void
     {
-        if (PHP_OS_FAMILY === 'Windows') {
-            self::markTestSkipped('The server does not run on Windows.');
-        }
-
-        $this->server = TestServer::start(TestServer::LDAPS);
+        $this->startServer(TestServer::LDAPS);
         $this->execute([
             'profile:set',
             'default',
