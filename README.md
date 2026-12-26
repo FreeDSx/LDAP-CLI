@@ -193,6 +193,50 @@ and nothing is changed. You are also told who was already a member, or was not o
 The members are sent to the server as one change, which has to fit in the largest request it accepts. By default that is
 enough for tens of thousands of members. Split a longer file into several.
 
+## password-policy:create, password-policy:list and password-policy:show
+
+Create a password policy that every node of the server shares:
+
+```bash
+bin/freedsx-ldap password-policy:create staff --min-length 14 --max-failures 5 --lockout-duration 15m
+bin/freedsx-ldap password-policy:list
+bin/freedsx-ldap password-policy:show staff
+```
+
+The settings are listed first, and nothing is created until you confirm them. Use `--yes` to skip the question, which is
+needed when there is no terminal.
+
+Settings you leave out get the defaults of a new server, and not the values of the current default policy. The list shows
+which ones those are. Use `none` to go without a setting, such as `--min-length none`.
+
+| Option | Description |
+|---|---|
+| `--min-length`, `--max-length` | How many characters a password has. |
+| `--history` | How many old passwords cannot be used again. |
+| `--min-age` | How long a user has to wait before changing the password again. |
+| `--max-age` | How long until a password expires. |
+| `--expire-warning` | How long before that the user is warned. |
+| `--grace-logins` | How many times a user can still log in with an expired password. |
+| `--max-idle` | How long an account can go unused before it is locked. |
+| `--must-change` | The user has to change a password that someone else set. |
+| `--safe-modify` | The user has to give the old password to change it. |
+| `--max-failures` | How many wrong passwords in a row lock the account. |
+| `--lockout-duration` | How long it stays locked. Without it, until [user:unlock](#userunlock-userdisable-and-userenable) is used. |
+| `--failure-interval` | How long until a wrong password no longer counts. |
+| `--min-delay`, `--max-delay` | How long the answer to a wrong password is delayed. The delay doubles each time, up to the longest. |
+| `--storage-scheme` | How new passwords are stored, such as `argon2id`. |
+
+A time is a number of seconds, or has a unit: `90d`, `12h`, `15m` or `30s`.
+
+Give the other settings by the name of their attribute, such as `pwdCheckQuality=strict`. These are `pwdCheckQuality`,
+`pwdGraceExpiry`, `pwdAllowUserChange`, `pwdLockout` and `pwdMaxRecordedFailure`.
+
+Common mistakes are refused, such as settings that contradict each other or need another one to work. For a policy that
+already exists, `password-policy:show` points them out.
+
+Only the manager of the server can use these commands for shared policies. Give `password-policy:show` a full DN for a
+policy that is kept somewhere else.
+
 ## profile:set, profile:list and profile:remove
 
 Save the connection settings for a server under a name:
