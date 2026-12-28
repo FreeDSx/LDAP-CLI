@@ -54,6 +54,7 @@ use FreeDSx\LdapCli\Entry\Group\GroupCreator;
 use FreeDSx\LdapCli\Entry\Group\MemberChanger;
 use FreeDSx\LdapCli\Entry\Group\MemberReader;
 use FreeDSx\LdapCli\Entry\LdifEntries;
+use FreeDSx\LdapCli\Entry\PasswordPolicy\BranchPreparer;
 use FreeDSx\LdapCli\Entry\PasswordPolicy\PolicyAssigner;
 use FreeDSx\LdapCli\Entry\PasswordPolicy\PolicyChanger;
 use FreeDSx\LdapCli\Entry\PasswordPolicy\PolicyCreator;
@@ -213,7 +214,10 @@ class ApplicationFactory
             new SettingOptions(),
             new SettingRules(),
             new Confirmation(new ConsoleConfirmationPrompt($questions)),
-            new PolicyCreator(new EntryAdder()),
+            new PolicyCreator(
+                new EntryAdder(),
+                new BranchPreparer(new PolicyReader()),
+            ),
         );
     }
 

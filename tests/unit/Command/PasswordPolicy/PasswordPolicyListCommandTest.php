@@ -14,6 +14,7 @@ declare(strict_types=1);
 namespace Tests\Unit\FreeDSx\LdapCli\Command\PasswordPolicy;
 
 use FreeDSx\Ldap\Entry\Dn;
+use FreeDSx\Ldap\Exception\OperationException;
 use FreeDSx\LdapCli\Command\PasswordPolicy\PasswordPolicyListCommand;
 use FreeDSx\LdapCli\Connection\ClientFactory;
 use FreeDSx\LdapCli\Connection\Server\ServerConnector;
@@ -24,6 +25,7 @@ use FreeDSx\LdapCli\Connection\Settings\Source\EnvironmentSource;
 use FreeDSx\LdapCli\Connection\Settings\Source\OptionSource;
 use FreeDSx\LdapCli\Connection\Settings\Source\ProfileSource;
 use FreeDSx\LdapCli\Entry\PasswordPolicy\PolicyReader;
+use FreeDSx\LdapCli\Exception\PolicyAccessException;
 use FreeDSx\LdapCli\Password\PasswordPromptInterface;
 use FreeDSx\LdapCli\Profile\ProfileStore;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -99,5 +101,31 @@ final class PasswordPolicyListCommandTest extends TestCase
             "default\n<info>staff, old\n",
             "There is no server default.\n",
         ];
+    }
+
+    public function test_it_should_print_the_policies_of_branches_without_access_to_the_shared_ones(): void
+    {
+        $denied = new PolicyAccessException(new OperationException());
+        $this->policies
+            ->method('ofBranches')
+            ->willReturn(['cn=staff,ou=staff,dc=example,dc=com']);
+        $this->policies
+            ->method('shared')
+            ->willThrowException($denied);
+
+        try {
+            $this->tester->execute([]);
+            self::fail('The missing access was not reported.');
+        } catch (PolicyAccessException $e) {
+            self::assertSame(
+                $denied,
+                $e,
+            );
+        }
+
+        self::assertSame(
+            "cn=staff,ou=staff,dc=example,dc=com\n",
+            $this->tester->getDisplay(normalize: true),
+        );
     }
 }

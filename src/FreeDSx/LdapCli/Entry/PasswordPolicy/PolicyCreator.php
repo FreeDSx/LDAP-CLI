@@ -13,8 +13,11 @@ declare(strict_types=1);
 
 namespace FreeDSx\LdapCli\Entry\PasswordPolicy;
 
+use FreeDSx\Ldap\Entry\Dn;
 use FreeDSx\Ldap\Entry\Entry;
+use FreeDSx\Ldap\Entry\Rdn;
 use FreeDSx\Ldap\LdapClient;
+use FreeDSx\Ldap\Schema\Definition\AttributeTypeOid;
 use FreeDSx\Ldap\Schema\Definition\ObjectClassOid;
 use FreeDSx\LdapCli\Entry\EntryAdder;
 use FreeDSx\LdapCli\Entry\NewEntry;
@@ -22,11 +25,12 @@ use FreeDSx\LdapCli\Entry\PasswordPolicy\Setting\PolicySettings;
 use FreeDSx\LdapCli\Exception\AddFailedException;
 use FreeDSx\LdapCli\Exception\PolicyAccessException;
 use FreeDSx\LdapCli\Exception\RuntimeException;
+use FreeDSx\LdapCli\Exception\UnfinishedChangeException;
 
 use function iterator_to_array;
 
 /**
- * Stores a new password policy among the shared ones.
+ * Stores a new password policy, among the shared ones or for a branch.
  *
  * @internal
  *
@@ -34,7 +38,15 @@ use function iterator_to_array;
  */
 readonly class PolicyCreator
 {
-    public function __construct(private EntryAdder $entries) {}
+    /**
+     * Covers everything under the branch, while a policy without it covers nothing.
+     */
+    private const WHOLE_BRANCH = '{ }';
+
+    public function __construct(
+        private EntryAdder $entries,
+        private BranchPreparer $branches,
+    ) {}
 
     /**
      * @throws RuntimeException
@@ -44,17 +56,36 @@ readonly class PolicyCreator
         PolicyReference $policy,
         PolicySettings $settings,
     ): void {
-        $entry = Entry::fromArray(
-            $policy->dn,
-            [
-                'objectClass' => [
-                    ObjectClassOid::NAME_FREEDSX_SERVER_CONFIG,
-                    PolicyReader::OBJECT_CLASS,
-                ],
-                'cn' => PolicyReference::nameOf($policy->dn),
-                'pwdAttribute' => 'userPassword',
-                ...$settings->values,
-            ],
+        $isBranchChanged = $policy->branch !== null && $this->branches->prepare(
+            $client,
+            $policy->branch,
+        );
+        try {
+            $this->add(
+                $client,
+                $policy,
+                $settings,
+            );
+        } catch (AddFailedException $e) {
+            if (!$isBranchChanged) {
+                throw $e;
+            }
+
+            throw new UnfinishedChangeException(
+                "$policy->branch was given an administrativeRole before that.",
+                previous: $e,
+            );
+        }
+    }
+
+    private function add(
+        LdapClient $client,
+        PolicyReference $policy,
+        PolicySettings $settings,
+    ): void {
+        $entry = $this->entry(
+            $policy,
+            $settings,
         );
         try {
             iterator_to_array($this->entries->add(
@@ -68,5 +99,38 @@ readonly class PolicyCreator
 
             throw $e;
         }
+    }
+
+    private function entry(
+        PolicyReference $policy,
+        PolicySettings $settings,
+    ): Entry {
+        $name = (new Dn($policy->dn))
+            ->getRdn()
+            ->getValue();
+        $placement = $policy->branch === null
+            ? [
+                'objectClass' => [
+                    ObjectClassOid::NAME_FREEDSX_SERVER_CONFIG,
+                    PolicyReader::OBJECT_CLASS,
+                ],
+            ]
+            : [
+                'objectClass' => [
+                    ObjectClassOid::NAME_SUBENTRY,
+                    PolicyReader::OBJECT_CLASS,
+                ],
+                AttributeTypeOid::NAME_SUBTREE_SPECIFICATION => self::WHOLE_BRANCH,
+            ];
+
+        return Entry::fromArray(
+            $policy->dn,
+            [
+                ...$placement,
+                'cn' => Rdn::unescape($name),
+                'pwdAttribute' => 'userPassword',
+                ...$settings->values,
+            ],
+        );
     }
 }

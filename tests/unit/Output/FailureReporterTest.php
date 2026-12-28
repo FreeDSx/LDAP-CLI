@@ -34,6 +34,7 @@ use FreeDSx\LdapCli\Exception\IdentityFailedException;
 use FreeDSx\LdapCli\Exception\InvalidInputException;
 use FreeDSx\LdapCli\Exception\PasswordChangeFailedException;
 use FreeDSx\LdapCli\Exception\SearchFailedException;
+use FreeDSx\LdapCli\Exception\UnfinishedChangeException;
 use FreeDSx\LdapCli\Exception\UnresolvedEntriesException;
 use FreeDSx\LdapCli\Output\FailureReporter;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -313,6 +314,27 @@ final class FailureReporterTest extends TestCase
             [
                 'cn=amy,dc=example,dc=com may or may not have been created (LDIF line 12): The connection was lost.',
                 'Entries created before it: 3. The rest of the LDIF was not sent.',
+            ],
+        ];
+        yield 'a change that leaves something to do' => [
+            new UnfinishedChangeException('The password was changed.'),
+            ['The password was changed.'],
+        ];
+        yield 'a refusal after another change' => [
+            new UnfinishedChangeException(
+                'dc=example,dc=com was changed before that.',
+                previous: new AddFailedException(
+                    new NewEntry($entry),
+                    0,
+                    OperationException::relayed(
+                        'No.',
+                        50,
+                    ),
+                ),
+            ),
+            [
+                'cn=amy,dc=example,dc=com was not created: insufficientAccessRights (50): No.',
+                'dc=example,dc=com was changed before that.',
             ],
         ];
     }

@@ -13,11 +13,15 @@ declare(strict_types=1);
 
 namespace FreeDSx\LdapCli\Entry\PasswordPolicy;
 
+use FreeDSx\Ldap\Controls;
 use FreeDSx\Ldap\Entry\Dn;
+use FreeDSx\Ldap\Entry\Entries;
 use FreeDSx\Ldap\Entry\Entry;
 use FreeDSx\Ldap\LdapClient;
+use FreeDSx\Ldap\Operation\Request\SearchRequest;
 use FreeDSx\Ldap\Operations;
 use FreeDSx\Ldap\Schema\Definition\PasswordPolicyOid;
+use FreeDSx\Ldap\Search\Filter\FilterInterface;
 use FreeDSx\Ldap\Search\Filters;
 use FreeDSx\Ldap\Server\Configuration\Directory\ConfigDn;
 use FreeDSx\LdapCli\Entry\PasswordPolicy\Setting\PolicySetting;
@@ -90,10 +94,7 @@ class PolicyReader
     {
         try {
             $entries = $client->search(Operations::list(
-                Filters::equal(
-                    'objectClass',
-                    self::OBJECT_CLASS,
-                ),
+                $this->isPolicy(),
                 ConfigDn::PasswordPolicies->value,
                 'cn',
             ));
@@ -104,14 +105,44 @@ class PolicyReader
             );
         }
 
-        $dns = [];
-        foreach ($entries as $entry) {
-            $dns[] = $entry
-                ->getDn()
-                ->toString();
-        }
+        return $this->dnsOf($entries);
+    }
 
-        return $dns;
+    /**
+     * @return list<string> the DNs of the policies of every branch
+     *
+     * @throws SearchFailedException
+     */
+    public function ofBranches(LdapClient $client): array
+    {
+        return $this->searchBranches(
+            $client,
+            Operations::search(
+                $this->isPolicy(),
+                'cn',
+            )->base(''),
+            'the directory',
+        );
+    }
+
+    /**
+     * @return list<string> the DNs of the policies of one branch, without the branches below it
+     *
+     * @throws SearchFailedException
+     */
+    public function ofBranch(
+        LdapClient $client,
+        string $branch,
+    ): array {
+        return $this->searchBranches(
+            $client,
+            Operations::list(
+                $this->isPolicy(),
+                $branch,
+                'cn',
+            ),
+            $branch,
+        );
     }
 
     /**
@@ -139,6 +170,55 @@ class PolicyReader
         return $dn === null
             ? null
             : new Dn($dn);
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function searchBranches(
+        LdapClient $client,
+        SearchRequest $request,
+        string $searched,
+    ): array {
+        try {
+            // Leaves out ordinary entries, which a search returns without this control.
+            $entries = $client->search(
+                $request,
+                Controls::subentries(),
+            );
+        } catch (Throwable $e) {
+            throw new SearchFailedException(
+                $searched,
+                $e,
+            );
+        }
+
+        return $this->dnsOf($entries);
+    }
+
+    private function isPolicy(): FilterInterface
+    {
+        return Filters::equal(
+            'objectClass',
+            self::OBJECT_CLASS,
+        );
+    }
+
+    /**
+     * @param Entries<Entry> $entries
+     *
+     * @return list<string>
+     */
+    private function dnsOf(Entries $entries): array
+    {
+        $dns = [];
+        foreach ($entries as $entry) {
+            $dns[] = $entry
+                ->getDn()
+                ->toString();
+        }
+
+        return $dns;
     }
 
     private function fail(

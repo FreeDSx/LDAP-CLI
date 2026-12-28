@@ -16,7 +16,6 @@ namespace FreeDSx\LdapCli\Entry\PasswordPolicy;
 use FreeDSx\Ldap\Entry\Change;
 use FreeDSx\Ldap\LdapClient;
 use FreeDSx\Ldap\Operations;
-use FreeDSx\Ldap\Schema\Definition\Nis\ObjectClassOid as NisObjectClassOid;
 use FreeDSx\Ldap\Schema\Definition\ObjectClassOid;
 use FreeDSx\Ldap\Schema\Definition\PasswordPolicyOid;
 use FreeDSx\Ldap\Server\Configuration\Directory\ConfigDn;
@@ -40,9 +39,7 @@ readonly class PolicyAssigner
         . 'can no longer log in.';
 
     private const GROUPS_AND_BRANCHES = [
-        ObjectClassOid::NAME_GROUP_OF_NAMES,
-        ObjectClassOid::NAME_GROUP_OF_UNIQUE_NAMES,
-        NisObjectClassOid::NAME_POSIX_GROUP,
+        ...BranchPreparer::GROUPS,
         ObjectClassOid::NAME_ORGANIZATIONAL_UNIT,
         ObjectClassOid::NAME_ORGANIZATION,
         ObjectClassOid::NAME_DOMAIN,

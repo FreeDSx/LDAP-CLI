@@ -16,6 +16,7 @@ namespace FreeDSx\LdapCli\Command\PasswordPolicy;
 use FreeDSx\LdapCli\Command\ServerCommand;
 use FreeDSx\LdapCli\Connection\Server\ServerConnector;
 use FreeDSx\LdapCli\Connection\Settings\SettingsReader;
+use FreeDSx\LdapCli\Entry\PasswordPolicy\PolicyAssigner;
 use FreeDSx\LdapCli\Entry\PasswordPolicy\PolicyCreator;
 use FreeDSx\LdapCli\Entry\PasswordPolicy\PolicyReference;
 use FreeDSx\LdapCli\Entry\PasswordPolicy\Setting\PolicySettings;
@@ -31,6 +32,7 @@ use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputArgument;
 use Symfony\Component\Console\Input\InputInterface;
+use Symfony\Component\Console\Input\InputOption;
 use Symfony\Component\Console\Output\OutputInterface;
 
 use function array_column;
@@ -38,7 +40,7 @@ use function array_map;
 use function implode;
 
 /**
- * Creates one shared password policy, once its settings are confirmed.
+ * Creates one password policy, once its settings are confirmed.
  *
  * @internal
  *
@@ -55,6 +57,8 @@ class PasswordPolicyCreateCommand extends ServerCommand
     private const POLICY = 'name';
 
     private const SETTINGS = 'settings';
+
+    private const BRANCH = 'branch';
 
     public function __construct(
         SettingsReader $settings,
@@ -83,8 +87,14 @@ class PasswordPolicyCreateCommand extends ServerCommand
                 InputArgument::IS_ARRAY,
                 'More settings as name=value, by the name of the attribute',
             )
+            ->addOption(
+                self::BRANCH,
+                mode: InputOption::VALUE_REQUIRED,
+                description: 'DN of a branch, to create the policy for the users under it and not as a shared one',
+            )
             ->addUsage('staff --min-length 14 --max-failures 5 --lockout-duration 15m')
-            ->addUsage('staff --max-age 90d --expire-warning 7d pwdCheckQuality=strict');
+            ->addUsage('staff --max-age 90d --expire-warning 7d pwdCheckQuality=strict')
+            ->addUsage('staff --branch ou=staff,dc=example,dc=com --min-length 14');
         $this->confirmation->defineOption($this->getDefinition());
         $this->options->define($this->getDefinition());
 
@@ -95,9 +105,7 @@ class PasswordPolicyCreateCommand extends ServerCommand
         InputInterface $input,
         OutputInterface $output,
     ): int {
-        /** @var string $name */
-        $name = $input->getArgument(self::POLICY);
-        $policy = PolicyReference::named($name);
+        $policy = $this->policy($input);
         $settings = $this->settings($input);
         $this->confirmation->assertPossible($input);
         $connection = $this->resolveConnection(
@@ -137,6 +145,21 @@ class PasswordPolicyCreateCommand extends ServerCommand
         return Command::SUCCESS;
     }
 
+    private function policy(InputInterface $input): PolicyReference
+    {
+        /** @var string $name */
+        $name = $input->getArgument(self::POLICY);
+        /** @var string|null $branch */
+        $branch = $input->getOption(self::BRANCH);
+
+        return $branch === null
+            ? PolicyReference::named($name)
+            : PolicyReference::ofBranch(
+                $name,
+                $branch,
+            );
+    }
+
     private function settings(InputInterface $input): PolicySettings
     {
         /** @var list<string> $arguments */
@@ -174,9 +197,29 @@ class PasswordPolicyCreateCommand extends ServerCommand
                     ...SettingsText::lines($settings),
                     '',
                     'Anything not listed is not enforced.',
+                    ...$this->branchLines($policy),
                 ],
             ),
             OutputInterface::OUTPUT_RAW,
         );
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function branchLines(PolicyReference $policy): array
+    {
+        if ($policy->branch === null) {
+            return [];
+        }
+
+        return [
+            '',
+            "The policy applies at once to the users under $policy->branch, "
+            . 'unless they were assigned another or are in a branch below it that has its own. '
+            . PolicyAssigner::WARNING,
+            '',
+            "$policy->branch is given an administrativeRole if it has none, as the server needs one there.",
+        ];
     }
 }

@@ -84,6 +84,60 @@ final class PolicyReferenceTest extends TestCase
         PolicyReference::named('cn=staff,ou=policies,dc=example,dc=com');
     }
 
+    public function test_it_should_name_a_policy_under_its_branch(): void
+    {
+        $policy = PolicyReference::ofBranch(
+            'staff, (old)',
+            'ou=staff,dc=example,dc=com',
+        );
+
+        self::assertSame(
+            'cn=staff\2c (old),ou=staff,dc=example,dc=com',
+            $policy->dn,
+        );
+        self::assertSame(
+            'ou=staff,dc=example,dc=com',
+            $policy->branch,
+        );
+    }
+
+    #[DataProvider('refusedBranchProvider')]
+    public function test_it_should_refuse_a_branch_that_cannot_hold_users(
+        string $branch,
+        string $message,
+    ): void {
+        $this->expectExceptionObject(new InvalidInputException($message));
+
+        PolicyReference::ofBranch(
+            'staff',
+            $branch,
+        );
+    }
+
+    /**
+     * @return iterable<string, array{string, string}>
+     */
+    public static function refusedBranchProvider(): iterable
+    {
+        yield 'nothing' => [
+            '',
+            'Give --branch a full DN such as ou=staff,dc=example,dc=com.',
+        ];
+        yield 'a name' => [
+            'staff',
+            'Give --branch a full DN such as ou=staff,dc=example,dc=com.',
+        ];
+        yield 'the manager' => [
+            'CN=Manager, cn=config',
+            'CN=Manager, cn=config holds settings of the server, '
+            . 'and cannot have a password policy for the users under it.',
+        ];
+        yield 'the shared settings' => [
+            'cn=shared',
+            'cn=shared holds settings of the server, and cannot have a password policy for the users under it.',
+        ];
+    }
+
     public function test_it_should_return_a_name_as_it_is_typed(): void
     {
         self::assertSame(

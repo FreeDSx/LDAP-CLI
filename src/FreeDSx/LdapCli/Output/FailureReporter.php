@@ -28,6 +28,7 @@ use FreeDSx\LdapCli\Exception\EntryChangeFailedException;
 use FreeDSx\LdapCli\Exception\IdentityFailedException;
 use FreeDSx\LdapCli\Exception\PasswordChangeFailedException;
 use FreeDSx\LdapCli\Exception\SearchFailedException;
+use FreeDSx\LdapCli\Exception\UnfinishedChangeException;
 use FreeDSx\LdapCli\Exception\UnresolvedEntriesException;
 use Symfony\Component\Console\Output\OutputInterface;
 use Throwable;
@@ -48,7 +49,9 @@ use function str_ends_with;
  */
 class FailureReporter
 {
-    // One less than a search returns, which is what shows that there are more.
+    /**
+     * One less than a search returns, which is what shows that there are more.
+     */
     private const MAX_MATCHES = EntryFinder::LIMIT - 1;
 
     private const POLICY_REASONS = [
@@ -87,6 +90,7 @@ class FailureReporter
             ],
             $failure instanceof AmbiguousEntryException => $this->ambiguousEntry($failure),
             $failure instanceof UnresolvedEntriesException => $this->unresolvedEntries($failure),
+            $failure instanceof UnfinishedChangeException => $this->unfinishedChange($failure),
             default => [$failure->getMessage()],
         };
     }
@@ -232,6 +236,19 @@ class FailureReporter
         return [
             ...$lines,
             'Nothing was changed.',
+        ];
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function unfinishedChange(UnfinishedChangeException $failure): array
+    {
+        $cause = $failure->getPrevious();
+
+        return [
+            ...($cause instanceof CliExceptionInterface ? $this->lines($cause) : []),
+            $failure->getMessage(),
         ];
     }
 

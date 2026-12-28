@@ -14,6 +14,7 @@ declare(strict_types=1);
 namespace Tests\Unit\FreeDSx\LdapCli\Entry\PasswordPolicy;
 
 use FreeDSx\Ldap\Entry\Entry;
+use FreeDSx\Ldap\Exception\ConnectionException;
 use FreeDSx\Ldap\Exception\OperationException;
 use FreeDSx\Ldap\LdapClient;
 use FreeDSx\Ldap\Operation\ResultCode;
@@ -100,6 +101,23 @@ final class PolicyReaderTest extends TestCase
         $this->expectException(SearchFailedException::class);
 
         $this->read(self::ELSEWHERE);
+    }
+
+    public function test_it_should_say_when_the_policies_of_branches_cannot_be_read(): void
+    {
+        $this->client
+            ->method('search')
+            ->willThrowException(new ConnectionException());
+
+        try {
+            $this->subject->ofBranches($this->client);
+            self::fail('The failure was not reported.');
+        } catch (SearchFailedException $e) {
+            self::assertSame(
+                'the directory',
+                $e->baseDn,
+            );
+        }
     }
 
     private function denyAccess(): void

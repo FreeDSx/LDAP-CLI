@@ -30,21 +30,45 @@ use function str_contains;
  */
 readonly class PolicyReference
 {
-    private function __construct(public string $dn) {}
+    /**
+     * @param string|null $branch the DN of the branch a new policy is for, unless it is shared
+     */
+    private function __construct(
+        public string $dn,
+        public ?string $branch = null,
+    ) {}
 
     /**
      * @throws InvalidInputException
      */
     public static function named(string $name): self
     {
-        if ($name === '') {
-            throw new InvalidInputException('The name of the password policy is empty.');
-        }
-        if (str_contains($name, '=')) {
-            throw new InvalidInputException('Give the password policy a name such as staff, and not a DN.');
+        return new self(self::rdn($name) . ',' . ConfigDn::PasswordPolicies->value);
+    }
+
+    /**
+     * @throws InvalidInputException
+     */
+    public static function ofBranch(
+        string $name,
+        string $branch,
+    ): self {
+        if ($branch === '' || !Dn::isValid($branch)) {
+            throw new InvalidInputException('Give --branch a full DN such as ou=staff,dc=example,dc=com.');
         }
 
-        return new self('cn=' . Rdn::escape($name) . ',' . ConfigDn::PasswordPolicies->value);
+        $dn = new Dn($branch);
+
+        if (ConfigDn::Root->contains($dn) || ConfigDn::Shared->contains($dn)) {
+            throw new InvalidInputException(
+                "$branch holds settings of the server, and cannot have a password policy for the users under it.",
+            );
+        }
+
+        return new self(
+            self::rdn($name) . ",$branch",
+            $branch,
+        );
     }
 
     /**
@@ -81,5 +105,20 @@ readonly class PolicyReference
         return $policy->equals(new Dn(self::named($name)->dn))
             ? $name
             : $dn;
+    }
+
+    /**
+     * @throws InvalidInputException
+     */
+    private static function rdn(string $name): string
+    {
+        if ($name === '') {
+            throw new InvalidInputException('The name of the password policy is empty.');
+        }
+        if (str_contains($name, '=')) {
+            throw new InvalidInputException('Give the password policy a name such as staff, and not a DN.');
+        }
+
+        return 'cn=' . Rdn::escape($name);
     }
 }

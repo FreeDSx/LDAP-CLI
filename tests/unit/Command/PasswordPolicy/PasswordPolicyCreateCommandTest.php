@@ -24,6 +24,7 @@ use FreeDSx\LdapCli\Connection\Settings\Source\EnvironmentSource;
 use FreeDSx\LdapCli\Connection\Settings\Source\OptionSource;
 use FreeDSx\LdapCli\Connection\Settings\Source\ProfileSource;
 use FreeDSx\LdapCli\Entry\EntryAdder;
+use FreeDSx\LdapCli\Entry\PasswordPolicy\BranchPreparer;
 use FreeDSx\LdapCli\Entry\PasswordPolicy\PolicyCreator;
 use FreeDSx\LdapCli\Entry\PasswordPolicy\Setting\SettingOptions;
 use FreeDSx\LdapCli\Entry\PasswordPolicy\Setting\SettingRules;
@@ -64,7 +65,10 @@ final class PasswordPolicyCreateCommandTest extends TestCase
             new SettingOptions(),
             new SettingRules(),
             new Confirmation($this->prompt),
-            new PolicyCreator(new EntryAdder()),
+            new PolicyCreator(
+                new EntryAdder(),
+                $this->createMock(BranchPreparer::class),
+            ),
         ));
     }
 
@@ -106,6 +110,32 @@ final class PasswordPolicyCreateCommandTest extends TestCase
         );
         self::assertSame(
             self::CREATED,
+            $this->tester->getDisplay(normalize: true),
+        );
+    }
+
+    public function test_it_should_say_what_the_policy_of_a_branch_changes(): void
+    {
+        $this->allowConnection();
+
+        $this->execute([
+            '--branch' => 'ou=staff,dc=example,dc=com',
+            '--yes' => true,
+        ]);
+
+        self::assertStringEndsWith(
+            <<<'TEXT'
+                Anything not listed is not enforced.
+
+                The policy applies at once to the users under ou=staff,dc=example,dc=com, unless they were assigned another or are in a branch below it that has its own. Users whose password is too old for it, or who have not logged in for too long, can no longer log in.
+
+                ou=staff,dc=example,dc=com is given an administrativeRole if it has none, as the server needs one there.
+
+                TEXT,
+            $this->tester->getErrorOutput(normalize: true),
+        );
+        self::assertSame(
+            "Created cn=staff,ou=staff,dc=example,dc=com\n",
             $this->tester->getDisplay(normalize: true),
         );
     }

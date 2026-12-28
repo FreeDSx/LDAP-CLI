@@ -237,6 +237,20 @@ already exists, `password-policy:show` points them out.
 Only the manager of the server can use these commands for shared policies. Give `password-policy:show` a full DN for a
 policy that is kept somewhere else.
 
+Use `--branch` for a policy that applies to all of the users under a branch, without assigning it to each of them:
+
+```bash
+bin/freedsx-ldap password-policy:create staff --branch ou=staff,dc=example,dc=com --min-length 14
+bin/freedsx-ldap password-policy:show cn=staff,ou=staff,dc=example,dc=com
+```
+
+It applies at once, and to users that are added later. A policy that was assigned to a user comes first, and so does the
+one of a branch below it that the user is in. The policy is kept directly under the branch, and the entry of the branch
+is given an `administrativeRole` if it has none.
+
+A branch can have one policy. An administrator can create one, and is shown the policies of branches by
+`password-policy:list`.
+
 ## password-policy:edit
 
 Change some settings of a password policy. They are given in the same way as for
@@ -278,7 +292,8 @@ Users are given in the same way as for [user:password](#userpassword). All of th
 changed if any of them is not found. After that they are changed one at a time. If one fails, the command stops, and you
 have been told which users were changed.
 
-A policy cannot be assigned to a group or a branch such as `ou=staff`, as the users in it would not get it.
+A policy cannot be assigned to a group or a branch such as `ou=staff`, as the users in it would not get it. For a
+branch, create one with [--branch](#password-policycreate-password-policylist-and-password-policyshow).
 
 An administrator can assign shared policies. Only the manager of the server can choose the default, which has to be a
 shared policy.
