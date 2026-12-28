@@ -15,13 +15,13 @@
     }
   ],
   "require": {
-    "php": ">=8.2",
+    "php": ">=8.3",
     "composer-runtime-api": "^2.2",
-    "freedsx/ldap": "dev-main#ab4675f",
+    "freedsx/ldap": "dev-main#0b21338",
     "symfony/console": "^7.4 || ^8.0"
   },
   "require-dev": {
-    "freedsx/socket": "dev-main#ed3fa35",
+    "freedsx/socket": "dev-main#d3eafb4",
     "phpunit/phpunit": "^11",
     "symplify/easy-coding-standard": "^13.3",
     "phpstan/phpstan": "^2.1",

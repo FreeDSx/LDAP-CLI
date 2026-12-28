@@ -17,6 +17,7 @@ use FreeDSx\Ldap\Server\AccessControl\Subject\Subject;
 use FreeDSx\Ldap\Server\Config\DatabaseConfig;
 use FreeDSx\Ldap\Server\Config\InitialSettings;
 use FreeDSx\Ldap\Server\Config\NetworkConfig;
+use FreeDSx\Ldap\Server\Config\Stored\AccessSettings;
 use FreeDSx\Ldap\Server\PasswordPolicy\PasswordPolicy;
 use FreeDSx\Ldap\ServerOptions;
 use Tests\Support\FreeDSx\LdapCli\TestServer;
@@ -51,9 +52,9 @@ $options = new ServerOptions(
             TestServer::MANAGER_PASSWORD,
             PASSWORD_BCRYPT,
         ))
-        ->setPasswordPolicy(new PasswordPolicy()),
+        ->setPasswordPolicy(new PasswordPolicy())
+        ->setAccess(new AccessSettings(administrators: [TestServer::ADMINISTRATOR_DN])),
 );
-$options->setAdministrators(Subject::dn(TestServer::ADMINISTRATOR_DN));
 $options->setAclRules($options->getAclRules()->with(RulePresets::accountUnlock(Subject::dn(TestServer::HELP_DESK_DN))));
 $options->setOnServerReady(static function (): void {
     echo TestServer::READY . PHP_EOL;

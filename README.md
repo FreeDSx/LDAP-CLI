@@ -6,7 +6,7 @@ CLI admin tools for a [FreeDSx LDAP](https://github.com/FreeDSx/LDAP) server.
 
 # Requirements
 
-PHP 8.2+ is required.
+PHP 8.3+ is required.
 
 # Installation
 
